@@ -17,7 +17,7 @@
 
 use anyhow::{bail, Context, Result};
 use colored::*;
-use metaphor_workspace::{Manifest, Project};
+use metaphor_workspace::{Manifest, Project, ProjectType};
 use serde::Serialize;
 use std::path::Path;
 use std::process::Command;
@@ -72,9 +72,6 @@ impl Action {
 }
 
 pub fn cmd_pull(manifest: &Manifest, workspace_root: &Path, opts: &PullOptions) -> Result<()> {
-    // Projects `sync` fills from a released crate are not git clones; they stay with `sync`,
-    // as does every pinned project.
-    let crates = metaphor_workspace::registry_crates(manifest, workspace_root)?;
     let unknown: Vec<&String> = opts
         .projects
         .iter()
@@ -86,12 +83,7 @@ pub fn cmd_pull(manifest: &Manifest, workspace_root: &Path, opts: &PullOptions) 
             unknown.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
         );
     }
-    let targets: Vec<&Project> = manifest
-        .projects
-        .iter()
-        .filter(|p| p.remote.is_some() && !p.pin && !crates.contains_key(&p.name))
-        .filter(|p| opts.projects.is_empty() || opts.projects.iter().any(|n| n == &p.name))
-        .collect();
+    let targets = pull_targets(manifest, workspace_root, &opts.projects)?;
 
     if targets.is_empty() {
         if opts.json {
@@ -121,6 +113,46 @@ pub fn cmd_pull(manifest: &Manifest, workspace_root: &Path, opts: &PullOptions) 
         bail!("failed in {} project(s): {}", failed.len(), failed.join(", "));
     }
     Ok(())
+}
+
+/// The working clones `pull` acts on: remote projects marked `pin: false` that `sync` does not
+/// fill from a released crate (those, and every pinned project, stay with `sync`).
+///
+/// Which projects are registry crates is read from the Cargo.lock `refs_from` names. On a fresh
+/// clone of a consumer workspace that lock lives inside an app `pull` has yet to clone, so it
+/// cannot be read: every module and crate is then left to `sync`, the remaining working clones
+/// are pulled (which brings the lock), and a note says to run `metaphor sync` next.
+fn pull_targets<'m>(
+    manifest: &'m Manifest,
+    workspace_root: &Path,
+    names: &[String],
+) -> Result<Vec<&'m Project>> {
+    let missing_lock = manifest
+        .refs_from
+        .as_ref()
+        .map(|from| workspace_root.join(&from.cargo_lock))
+        .filter(|lock| !lock.exists());
+    let crates = match &missing_lock {
+        Some(lock) => {
+            eprintln!(
+                "{} {} is not there yet; pulling the working clones first, then run `metaphor sync` to fill the modules",
+                "note:".yellow().bold(),
+                lock.display()
+            );
+            std::collections::BTreeMap::new()
+        }
+        None => metaphor_workspace::registry_crates(manifest, workspace_root)?,
+    };
+    Ok(manifest
+        .projects
+        .iter()
+        .filter(|p| p.remote.is_some() && !p.pin && !crates.contains_key(&p.name))
+        .filter(|p| {
+            missing_lock.is_none()
+                || !matches!(p.project_type, ProjectType::Module | ProjectType::Crate)
+        })
+        .filter(|p| names.is_empty() || names.iter().any(|n| n == &p.name))
+        .collect())
 }
 
 /// Work on every target, `opts.parallel` at a time, and return the outcomes in manifest order.
@@ -334,6 +366,28 @@ mod tests {
 
     fn commit(dir: &Path, msg: &str) {
         sh(dir, &["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", msg]);
+    }
+
+    /// A consumer workspace whose `refs_from` lock lives inside an app that is not cloned yet.
+    fn fresh_consumer_manifest() -> Manifest {
+        serde_yaml::from_str(
+            "version: 2\n\
+             refs_from:\n  cargo_lock: apps/svc/Cargo.lock\n\
+             projects:\n\
+             - name: backbone-sapiens\n  type: module\n  path: modules/backbone-sapiens\n  remote: https://example.invalid/sapiens\n\
+             - name: framework-module\n  type: module\n  path: modules/framework-module\n  remote: https://example.invalid/fm\n  pin: false\n\
+             - name: svc\n  type: backend-service\n  path: apps/svc\n  remote: https://example.invalid/svc\n  pin: false\n",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_fresh_clone_pulls_its_apps_before_the_lock_they_carry_exists() {
+        let tmp = tempfile::tempdir().unwrap();
+        let manifest = fresh_consumer_manifest();
+        let names: Vec<&str> =
+            pull_targets(&manifest, tmp.path(), &[]).unwrap().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["svc"], "modules wait for sync; the app that carries the lock is pulled");
     }
 
     #[test]

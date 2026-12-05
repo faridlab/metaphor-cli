@@ -148,7 +148,7 @@ pub fn run_checks(manifest: &Manifest, workspace_root: &Path) -> Vec<Check> {
                 "projects",
                 format!("{ctx}: directory missing"),
                 format!("expected at {}", root.display()),
-                Some("clone the project into place, or update `path:` in metaphor.yaml"),
+                Some(missing_project_hint(p)),
             ));
             // Skip per-file checks for missing projects.
             continue;
@@ -258,6 +258,16 @@ fn yaml_parse_check(checks: &mut Vec<Check>, project_name: &str, project_root: &
     }
 }
 
+/// How a missing project directory gets filled: `pull` clones a working clone, `sync` fills a
+/// pinned project, and anything without a remote has to be put in place by hand.
+fn missing_project_hint(p: &metaphor_workspace::Project) -> &'static str {
+    match (&p.remote, p.pin) {
+        (Some(_), false) => "run `metaphor pull` to clone it",
+        (Some(_), true) => "run `metaphor sync` to fill it (after `metaphor pull` on a fresh clone)",
+        (None, _) => "clone the project into place, or update `path:` in metaphor.yaml",
+    }
+}
+
 fn which(bin: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
         return false;
@@ -362,6 +372,15 @@ fn _unused(_: PathBuf) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_project_is_pointed_at_the_command_that_fills_it() {
+        let yaml = "version: 2\nprojects:\n- name: app\n  type: webapp\n  path: apps/app\n  remote: r\n  pin: false\n- name: m\n  type: module\n  path: modules/m\n  remote: r\n- name: local\n  type: crate\n  path: crates/local\n";
+        let m: Manifest = serde_yaml::from_str(yaml).unwrap();
+        assert!(missing_project_hint(&m.projects[0]).contains("metaphor pull"));
+        assert!(missing_project_hint(&m.projects[1]).contains("metaphor sync"));
+        assert!(missing_project_hint(&m.projects[2]).contains("path:"));
+    }
 
     #[test]
     fn which_finds_sh_on_unix_like_systems() {

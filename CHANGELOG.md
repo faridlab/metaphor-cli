@@ -5,6 +5,18 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-05
+
+### Fixed
+
+- **`metaphor pull` works on a fresh clone of a consumer workspace** whose module versions come from
+  an app's `Cargo.lock` (`refs_from`) that is not cloned yet. It clones the apps first, leaves the
+  modules to `metaphor sync`, and says to run `sync` next. Before, both `pull` and `sync` stopped with
+  an error on the missing lock, so a new developer could not get started.
+- **`metaphor sync` names the command that fixes a missing `refs_from` lock** (`metaphor pull`), and
+  **`metaphor doctor` names the right command for a missing project** (`pull` for an app, `sync`
+  for a module) instead of telling the developer to clone it into place.
+
 ## [0.7.0] — 2026-10-17
 
 ### Added
