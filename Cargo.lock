@@ -678,6 +678,7 @@ dependencies = [
  "shell-words",
  "tar",
  "tempfile",
+ "toml",
  "walkdir",
 ]
 
