@@ -1,0 +1,12 @@
+# Files cargo fmt would still change (toolchain 1.99.1). May only shrink.
+crates/metaphor-cli/src/cmd_clean.rs
+crates/metaphor-cli/src/cmd_plugin_add.rs
+crates/metaphor-cli/src/cmd_plugins.rs
+crates/metaphor-cli/src/cmd_pull.rs
+crates/metaphor-cli/src/cmd_sync.rs
+crates/metaphor-cli/src/compose_images.rs
+crates/metaphor-cli/src/crate_source.rs
+crates/metaphor-cli/src/main.rs
+crates/metaphor-cli/src/overview.rs
+crates/metaphor-cli/tests/cli.rs
+crates/metaphor-workspace/src/lib.rs
