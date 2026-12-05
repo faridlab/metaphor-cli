@@ -20,7 +20,7 @@ metaphor-cli (binary)
 
 ## Subprocess delegation: why?
 
-Every subcommand except `init` and `list` shells out to a plugin binary. The reasons:
+Workspace commands (`init`, `list`, `info`, `doctor`, `sync`, `pull`, `build`, `compose`, `clean`, `add`, `plugins`, `cache`, `env`, `ui` and others) run natively in `metaphor-cli`; code generation, schema, dev, lint, test, docs and agent commands shell out to a plugin binary. The reasons for the plugin split:
 
 1. **Each plugin is its own repo.** Different release cadences, different maintainers, different language ecosystems where helpful.
 2. **No ABI to worry about.** Subprocess is a stable contract — stdin/stdout/exit code. No worry about Rust ABI mismatches between dynamically-loaded plugins.
@@ -36,9 +36,9 @@ The cost: spawn overhead per command and a less ergonomic data interchange (stri
 1. clap parses `Cli`, matching `Command::Schema { args: ["build", "src/users.yaml"] }`.
 2. Banner is printed.
 3. Dispatcher arm calls `plugin_env::passthrough_raw("metaphor-schema", &args)`.
-4. `plugin_binary("metaphor-schema")` resolves to `$METAPHOR_PLUGIN_BIN_DIR/metaphor-schema` if set and present, else bare `metaphor-schema`.
+4. `plugin_binary("metaphor-schema")` resolves through `cmd_plugins::resolve_installed`: `$METAPHOR_PLUGIN_BIN_DIR/metaphor-schema` if set and present, else the first executable `metaphor-schema` on `$PATH`, else `~/.metaphor/bin/metaphor-schema`, else bare `metaphor-schema` (so the spawn error names it).
 5. `std::process::Command::new(<bin>).args(&args).status()` spawns the plugin with inherited stdio.
-6. On exit: success → propagate `Ok(())`; non-zero → `bail!` with `<binary> exited with status: <code>`.
+6. On exit: success → propagate `Ok(())`; non-zero → `bail!` with `<binary> exited with status: <code>`, so `metaphor` exits `1` rather than with the plugin's code.
 
 For `metaphor make user`, step 3 is `passthrough("metaphor-codegen", "make", &["user"])` — the helper inserts `make` between the binary and the user args. See [cli-reference.md](cli-reference.md) for the full mapping.
 
@@ -47,7 +47,7 @@ For `metaphor make user`, step 3 is `passthrough("metaphor-codegen", "make", &["
 The manifest is intentionally tiny: a `version`, a flat list of `Project { name, type, path, remote?, ref?, depends_on }`. No nested groups, no env-specific overrides, no derived state. The library owns:
 
 - Round-trip serialization via `serde` + `serde_yaml`.
-- Version gate (rejects anything that isn't `CURRENT_VERSION`).
+- Version gate (accepts `CURRENT_VERSION` through `MAX_MANIFEST_VERSION`, rejects anything else).
 - Path resolution (`Project::resolved_path`) so plugin code only ever sees absolute paths.
 - Upward search (`find_and_load`) so commands can be run from anywhere inside a workspace.
 - Lock file (`metaphor.lock`) — records the exact commit hash each remote project was synced to, enabling reproducible builds.
@@ -73,7 +73,7 @@ Until that lands, the trait is the **forward-compatible contract** for plugin au
 ## Testing strategy
 
 - `metaphor-workspace` has unit tests for `init` / `load` covering happy path and `AlreadyInitialized` error.
-- `metaphor-cli` is currently dispatch-only and exercised via integration with real plugin binaries.
+- `metaphor-cli` has unit tests beside its modules, integration tests in `crates/metaphor-cli/tests/cli.rs`, and `src/cli_reference_tests.rs`, which checks `docs/cli-reference.md` against the clap surface.
 - `metaphor-plugin-api` is a pure trait surface, tested by virtue of its consumers compiling.
 
 ## Source map (where things live)

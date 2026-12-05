@@ -26,7 +26,7 @@ Orchestrate independent project repos
 ## Exit codes
 
 - `0` — success.
-- non-zero — propagated from the plugin binary (`<plugin> exited with status: <code>`), or from a workspace error (e.g. `metaphor.yaml already exists`, `metaphor.yaml not found`).
+- `1` — any error: a plugin that exited non-zero (reported as `<plugin> exited with status: <code>`; the plugin's own code is not passed through), or a workspace error (e.g. `metaphor.yaml already exists`, `metaphor.yaml not found`). `metaphor doctor` uses `1` for a failed check.
 
 If a plugin binary cannot be spawned at all (not installed, not executable), the error is `failed to spawn <plugin> — is it installed?`.
 
@@ -202,7 +202,7 @@ Checks, by category:
 - `metaphor.env.yaml invalid YAML` / `metaphor.build.yaml invalid YAML` / `compose.fragment.yml invalid YAML` — WARN if any convention file is unparseable. Absent files are skipped silently.
 
 **plugins**
-- For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR` or `$PATH`, WARN otherwise.
+- For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR`, `$PATH` or `~/.metaphor/bin`, WARN otherwise.
 
 **Exit code.** `0` when every check is OK or WARN, `1` when any check is FAIL. Ship `doctor` as a pre-flight in CI to catch drift before a build.
 
@@ -268,7 +268,7 @@ List the plugin binaries this `metaphor` install can see. Equivalent to `metapho
 
 Text output shows each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`) with `✓`/`✗` installed status, the subcommands it backs, the resolved path (if installed), and the output of `<plugin> --version`.
 
-Discovery uses the same rules as command dispatch: `$METAPHOR_PLUGIN_BIN_DIR` first, then `$PATH`. See [plugins.md](plugins.md).
+Discovery uses the same rules as command dispatch: `$METAPHOR_PLUGIN_BIN_DIR` first, then `$PATH`, then `~/.metaphor/bin`. See [plugins.md](plugins.md).
 
 ### `metaphor cache`
 
@@ -709,7 +709,9 @@ Install Claude Code skills and subagents into a project's `.claude/` directory. 
 Plugin binaries are resolved at invocation time:
 
 1. If `METAPHOR_PLUGIN_BIN_DIR` is set, look for `<dir>/<binary-name>` and use it if it exists.
-2. Otherwise invoke the bare name and rely on `$PATH`.
+2. Otherwise the first executable `<binary-name>` on `$PATH`.
+3. Otherwise `~/.metaphor/bin/<binary-name>` (where `metaphor plugin add` installs by default).
+4. If none is found, the bare name is spawned, so the error names the missing plugin.
 
 See [plugins.md](plugins.md) for setup, troubleshooting, and the contract each plugin must implement.
 
