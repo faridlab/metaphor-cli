@@ -17,6 +17,8 @@ use std::path::Path;
 
 mod affected;
 mod cache;
+#[cfg(test)]
+mod cli_reference_tests;
 mod cmd_add;
 mod cmd_build;
 mod cmd_clean;

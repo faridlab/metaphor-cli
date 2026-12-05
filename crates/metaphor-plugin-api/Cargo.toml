@@ -9,3 +9,6 @@ description = "Plugin trait surface for metaphor-cli generators"
 
 [dependencies]
 anyhow = { workspace = true }
+
+[lints]
+workspace = true

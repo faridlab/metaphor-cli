@@ -8,7 +8,7 @@ use crate::cmd_plugins::{self, KNOWN_PLUGINS};
 use crate::compose_images;
 use anyhow::Result;
 use colored::*;
-use metaphor_workspace::Manifest;
+use metaphor_workspace::{Manifest, ProjectType};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -164,6 +164,8 @@ pub fn run_checks(manifest: &Manifest, workspace_root: &Path) -> Vec<Check> {
             ));
         }
 
+        crate_type_check(&mut checks, &ctx, p.project_type, &root);
+
         // Convention files that parse as YAML
         yaml_parse_check(&mut checks, &ctx, &root, "metaphor.env.yaml");
         yaml_parse_check(&mut checks, &ctx, &root, "metaphor.build.yaml");
@@ -215,9 +217,10 @@ fn image_checks(checks: &mut Vec<Check>, workspace_root: &Path, files: &[PathBuf
                 e,
                 Some("fix the YAML so its images can be checked"),
             )),
-            Ok(found) if found.is_empty() => {
-                checks.push(Check::ok("images", format!("{shown}: images pinned and allowed")))
-            }
+            Ok(found) if found.is_empty() => checks.push(Check::ok(
+                "images",
+                format!("{shown}: images pinned and allowed"),
+            )),
             Ok(found) => {
                 for f in found {
                     checks.push(Check::fail(
@@ -258,12 +261,84 @@ fn yaml_parse_check(checks: &mut Vec<Check>, project_name: &str, project_root: &
     }
 }
 
+/// A project typed `crate` must be a library. The type picks the CLAUDE.md
+/// template `metaphor agent claude init` stamps into the project, so a binary
+/// typed `crate` is told it "MUST be a library" and gets the wrong rules; a
+/// binary is a `cli-tool`.
+fn crate_type_check(
+    checks: &mut Vec<Check>,
+    project_name: &str,
+    project_type: ProjectType,
+    project_root: &Path,
+) {
+    if project_type != ProjectType::Crate {
+        return;
+    }
+    let Ok(raw) = fs::read_to_string(project_root.join("Cargo.toml")) else {
+        return;
+    };
+    match cargo_binaries(&raw, project_root) {
+        Err(e) => checks.push(Check::warn(
+            "projects",
+            format!("{project_name}: Cargo.toml not checked"),
+            e,
+            Some("fix the TOML so the project type can be checked"),
+        )),
+        Ok(bins) if bins.is_empty() => {}
+        Ok(bins) => checks.push(Check::warn(
+            "projects",
+            format!("{project_name}: typed `crate` but builds a binary"),
+            format!(
+                "Cargo.toml builds {}; a `crate` is a library and gets the library CLAUDE.md template",
+                bins.join(", ")
+            ),
+            Some("set `type: cli-tool` for this project in metaphor.yaml"),
+        )),
+    }
+}
+
+/// The binary targets a Cargo package builds: its `[[bin]]` tables, plus the
+/// implicit `src/main.rs` target unless `autobins = false`.
+fn cargo_binaries(cargo_toml: &str, project_root: &Path) -> Result<Vec<String>, String> {
+    let doc: toml::Table = cargo_toml
+        .parse()
+        .map_err(|e: toml::de::Error| e.to_string())?;
+    let mut bins: Vec<String> = doc
+        .get("bin")
+        .and_then(toml::Value::as_array)
+        .map(|tables| {
+            tables
+                .iter()
+                .map(|t| {
+                    let name = t.get("name").and_then(toml::Value::as_str).unwrap_or("?");
+                    format!("[[bin]] {name}")
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let package = doc.get("package").and_then(toml::Value::as_table);
+    let autobins = package
+        .and_then(|p| p.get("autobins"))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(true);
+    if bins.is_empty()
+        && package.is_some()
+        && autobins
+        && project_root.join("src/main.rs").is_file()
+    {
+        bins.push("src/main.rs".to_string());
+    }
+    Ok(bins)
+}
+
 /// How a missing project directory gets filled: `pull` clones a working clone, `sync` fills a
 /// pinned project, and anything without a remote has to be put in place by hand.
 fn missing_project_hint(p: &metaphor_workspace::Project) -> &'static str {
     match (&p.remote, p.pin) {
         (Some(_), false) => "run `metaphor pull` to clone it",
-        (Some(_), true) => "run `metaphor sync` to fill it (after `metaphor pull` on a fresh clone)",
+        (Some(_), true) => {
+            "run `metaphor sync` to fill it (after `metaphor pull` on a fresh clone)"
+        }
         (None, _) => "clone the project into place, or update `path:` in metaphor.yaml",
     }
 }
@@ -380,6 +455,55 @@ mod tests {
         assert!(missing_project_hint(&m.projects[0]).contains("metaphor pull"));
         assert!(missing_project_hint(&m.projects[1]).contains("metaphor sync"));
         assert!(missing_project_hint(&m.projects[2]).contains("path:"));
+    }
+
+    #[test]
+    fn a_crate_with_a_bin_table_or_main_rs_is_a_binary() {
+        let dir = tempfile::tempdir().unwrap();
+        let none: Vec<String> = Vec::new();
+        let lib_only = "[package]\nname = \"a\"\n\n[lib]\npath = \"src/lib.rs\"\n";
+        assert_eq!(cargo_binaries(lib_only, dir.path()).unwrap(), none);
+
+        let with_bin =
+            "[package]\nname = \"a\"\n\n[[bin]]\nname = \"tool\"\npath = \"src/main.rs\"\n";
+        assert_eq!(
+            cargo_binaries(with_bin, dir.path()).unwrap(),
+            vec!["[[bin]] tool"]
+        );
+
+        std::fs::create_dir(dir.path().join("src")).unwrap();
+        std::fs::write(dir.path().join("src/main.rs"), "fn main() {}").unwrap();
+        assert_eq!(
+            cargo_binaries(lib_only, dir.path()).unwrap(),
+            vec!["src/main.rs"]
+        );
+
+        let no_autobins = "[package]\nname = \"a\"\nautobins = false\n";
+        assert_eq!(cargo_binaries(no_autobins, dir.path()).unwrap(), none);
+
+        let virtual_workspace = "[workspace]\nmembers = [\"a\"]\n";
+        assert_eq!(cargo_binaries(virtual_workspace, dir.path()).unwrap(), none);
+    }
+
+    #[test]
+    fn only_a_crate_typed_binary_is_flagged() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"a\"\n\n[[bin]]\nname = \"tool\"\n",
+        )
+        .unwrap();
+        let mut checks = Vec::new();
+        crate_type_check(&mut checks, "p", ProjectType::CliTool, dir.path());
+        assert!(checks.is_empty());
+        crate_type_check(&mut checks, "p", ProjectType::Crate, dir.path());
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0].status, Status::Warn);
+        assert!(checks[0]
+            .hint
+            .as_deref()
+            .unwrap_or_default()
+            .contains("cli-tool"));
     }
 
     #[test]
