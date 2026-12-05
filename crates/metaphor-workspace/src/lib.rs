@@ -463,6 +463,14 @@ fn locked_packages(path: &Path) -> Result<Vec<LockedPackage>> {
         #[serde(default)]
         package: Vec<LockedPackage>,
     }
+    if !path.exists() {
+        // On a fresh clone the lock sits inside an app that has not been cloned yet.
+        bail!(
+            "{} (refs_from.cargo_lock) is not there yet: it belongs to a project that is not \
+             cloned. Run `metaphor pull` to clone the working projects, then run this again",
+            path.display()
+        );
+    }
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("reading {} (refs_from.cargo_lock)", path.display()))?;
     let lock: CargoLock =
@@ -757,6 +765,16 @@ mod tests {
             projects,
         };
         (tmp, manifest)
+    }
+
+    #[test]
+    fn a_lock_that_is_not_cloned_yet_says_to_pull_first() {
+        let (tmp, m) = locked_workspace(&[], vec![remote_project("backbone-sapiens", ProjectType::Module, None, None)]);
+        std::fs::remove_file(tmp.join("apps/svc/Cargo.lock")).unwrap();
+        let err = effective_refs(&m, &tmp).unwrap_err().to_string();
+        assert!(err.contains("not there yet") && err.contains("metaphor pull"), "{err}");
+        let err = registry_crates(&m, &tmp).unwrap_err().to_string();
+        assert!(err.contains("metaphor pull"), "{err}");
     }
 
     #[test]
