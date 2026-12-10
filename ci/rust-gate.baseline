@@ -1,0 +1,62 @@
+# Rust quality ratchet (backbone-framework scripts/rust-gate.py).
+# Each count may only go down; lower it in the change that removes the findings.
+options=per-folder
+fmt_files=11
+clippy_errors=0
+clippy_warnings=25
+clippy_pedantic=152
+unwrap_expect=17
+# Per folder and lint: <folder>\t<lint>\t<count>. Rows named generated:<folder> count
+# generated files; fix those in the generator and regenerate, never by hand.
+crates/metaphor-cli/src	clippy::allow_attributes_without_reason	2
+crates/metaphor-cli/src	clippy::case_sensitive_file_extension_comparisons	2
+crates/metaphor-cli/src	clippy::cast_possible_truncation	3
+crates/metaphor-cli/src	clippy::cast_precision_loss	2
+crates/metaphor-cli/src	clippy::cast_sign_loss	2
+crates/metaphor-cli/src	clippy::doc_markdown	6
+crates/metaphor-cli/src	clippy::duration_suboptimal_units	6
+crates/metaphor-cli/src	clippy::elidable_lifetime_names	1
+crates/metaphor-cli/src	clippy::explicit_iter_loop	2
+crates/metaphor-cli/src	clippy::format_collect	1
+crates/metaphor-cli/src	clippy::format_push_string	4
+crates/metaphor-cli/src	clippy::if_not_else	1
+crates/metaphor-cli/src	clippy::ignored_unit_patterns	2
+crates/metaphor-cli/src	clippy::items_after_statements	1
+crates/metaphor-cli/src	clippy::items_after_test_module	1
+crates/metaphor-cli/src	clippy::let_underscore_must_use	12
+crates/metaphor-cli/src	clippy::manual_contains	1
+crates/metaphor-cli/src	clippy::manual_let_else	2
+crates/metaphor-cli/src	clippy::map_unwrap_or	12
+crates/metaphor-cli/src	clippy::match_same_arms	1
+crates/metaphor-cli/src	clippy::missing_errors_doc	1
+crates/metaphor-cli/src	clippy::needless_borrows_for_generic_args	1
+crates/metaphor-cli/src	clippy::needless_pass_by_value	3
+crates/metaphor-cli/src	clippy::print_literal	1
+crates/metaphor-cli/src	clippy::redundant_closure_for_method_calls	17
+crates/metaphor-cli/src	clippy::single_match_else	1
+crates/metaphor-cli/src	clippy::struct_excessive_bools	4
+crates/metaphor-cli/src	clippy::too_many_lines	3
+crates/metaphor-cli/src	clippy::type_complexity	1
+crates/metaphor-cli/src	clippy::uninlined_format_args	23
+crates/metaphor-cli/src	clippy::unnecessary_wraps	3
+crates/metaphor-cli/src	clippy::unwrap_used	17
+crates/metaphor-cli/src	clippy::useless_format	2
+crates/metaphor-cli/src	clippy::wildcard_imports	7
+crates/metaphor-cli/src	clippy::wrong_self_convention	1
+crates/metaphor-cli/src	gate::rustfmt	9
+crates/metaphor-cli/tests	clippy::doc_markdown	2
+crates/metaphor-cli/tests	clippy::items_after_statements	1
+crates/metaphor-cli/tests	clippy::needless_lifetimes	2
+crates/metaphor-cli/tests	clippy::needless_raw_string_hashes	2
+crates/metaphor-cli/tests	clippy::uninlined_format_args	1
+crates/metaphor-cli/tests	clippy::unnested_or_patterns	1
+crates/metaphor-cli/tests	clippy::useless_format	1
+crates/metaphor-cli/tests	gate::rustfmt	1
+crates/metaphor-plugin-api/src	clippy::missing_errors_doc	15
+crates/metaphor-workspace/src	clippy::format_push_string	1
+crates/metaphor-workspace/src	clippy::items_after_statements	1
+crates/metaphor-workspace/src	clippy::missing_errors_doc	10
+crates/metaphor-workspace/src	clippy::must_use_candidate	6
+crates/metaphor-workspace/src	clippy::redundant_closure_for_method_calls	1
+crates/metaphor-workspace/src	clippy::trivially_copy_pass_by_ref	1
+crates/metaphor-workspace/src	gate::rustfmt	1
