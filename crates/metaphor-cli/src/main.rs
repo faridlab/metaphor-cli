@@ -13,7 +13,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use colored::*;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 mod affected;
 mod cache;
@@ -28,6 +28,8 @@ mod cmd_compose;
 mod cmd_doctor;
 mod compose_images;
 mod cmd_env;
+mod cmd_env_contract;
+mod env_contract;
 mod cmd_hooks;
 mod cmd_info;
 mod cmd_plugin_add;
@@ -524,6 +526,28 @@ pub enum EnvCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Check that the compose files, their .env.*.example files and the env vars each backend
+    /// service reads agree, and that no compose default passes an empty value silently
+    Contract {
+        /// Workspace root (default: the workspace around the current folder)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Folder of compose*.yaml and .env.*.example (default: <root>/deployment)
+        #[arg(long)]
+        deployment: Option<PathBuf>,
+        /// A backend service checkout; repeat for several (default: each backend-service project)
+        #[arg(long = "service")]
+        services: Vec<PathBuf>,
+        /// The reasoned exceptions (default: <deployment>/env-contract.allowlist, if present)
+        #[arg(long)]
+        allowlist: Option<PathBuf>,
+        /// The page each `see:` line points at
+        #[arg(long, env = "METAPHOR_ENV_CONTRACT_SEE")]
+        see: Option<String>,
+        /// Print findings only, not the list of documented defaults
+        #[arg(long)]
+        quiet: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -578,7 +602,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_)) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Env(EnvCommand::Contract { .. })) {
         print_banner();
     }
     dispatch(&cli)
@@ -632,6 +656,27 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
         }
         Command::Hooks(command) => {
             let status = cmd_hooks::run(command)?;
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
+        }
+        Command::Env(EnvCommand::Contract {
+            root,
+            deployment,
+            services,
+            allowlist,
+            see,
+            quiet,
+        }) => {
+            let status = cmd_env_contract::run(&cmd_env_contract::ContractOptions {
+                root: root.clone(),
+                deployment: deployment.clone(),
+                services: services.clone(),
+                allowlist: allowlist.clone(),
+                see: see.clone(),
+                quiet: *quiet,
+            });
             if status != 0 {
                 std::process::exit(status);
             }

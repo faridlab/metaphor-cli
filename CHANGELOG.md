@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- `metaphor env contract`: checks that the compose files, their `.env.*.example` files and the env vars each backend service reads agree. An empty `${VAR:-}` default fails unless it is allowlisted with a reason, and a variable allowlisted as `required` must be set for real in every stack. Stale allowlist entries also fail. The command takes `--root`, `--deployment`, `--service` (repeatable), `--allowlist`, `--see` and `--quiet`, and exits with 0 (clean), 1 (findings) or 2 (could not run).
+
 ## [0.9.0] - 2026-12-16
 
 ### Added
