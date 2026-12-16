@@ -132,7 +132,10 @@ static NOT_WORD: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[^\w\s-
 /// A question item: `[ ] text` open, `[x] text → answer` answered.
 #[must_use]
 pub fn parse_question(item: &str) -> Question {
-    let Some(Ok(Some(caps))) = QUESTION.as_ref().map(|re| re.captures(item)) else {
+    let Some(caps) = QUESTION
+        .as_ref()
+        .and_then(|re| re.captures(item).ok().flatten())
+    else {
         return Question::open(item);
     };
     let group = |name: &str| caps.name(name).map_or("", |m| m.as_str());
@@ -345,7 +348,9 @@ pub fn find_page(dit_dir: &Path, number: &str) -> Option<PathBuf> {
         .ok()?
         .filter_map(Result::ok)
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| name.starts_with(&prefix) && name.ends_with(".md"))
+        .filter(|name| {
+            name.starts_with(&prefix) && Path::new(name).extension().is_some_and(|e| e == "md")
+        })
         .collect();
     found.sort();
     found.first().map(|name| dit_dir.join(FOLDER).join(name))

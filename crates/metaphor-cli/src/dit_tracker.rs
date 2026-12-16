@@ -129,10 +129,9 @@ pub fn status_of(text: &str) -> Option<String> {
 
 fn header(first: &str) -> (String, String) {
     let first = first.trim();
-    let digits = first
-        .strip_prefix('#')
-        .map(|rest| rest.chars().take_while(char::is_ascii_digit).count())
-        .unwrap_or(0);
+    let digits = first.strip_prefix('#').map_or(0, |rest| {
+        rest.chars().take_while(char::is_ascii_digit).count()
+    });
     if digits > 0 {
         let number = &first[..=digits];
         let rest = &first[1 + digits..];
@@ -151,8 +150,8 @@ pub fn parse_issue(text: &str) -> Issue {
     let status = lines
         .iter()
         .take(6)
-        .filter_map(|l| status_in(l))
-        .last()
+        .rev()
+        .find_map(|l| status_in(l))
         .unwrap_or_default()
         .to_string();
     let mut body: Vec<&str> = Vec::new();

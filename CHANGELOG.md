@@ -5,6 +5,13 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-16
+
+### Added
+
+- `metaphor checkpoint start | step | next | decide | ask | answer | where | note | show`: a resumable progress page per task in the workspace's DIT tracker (the `checkpoint` document kind), so long work passes between agents without loss. Each write is one commit of that page alone.
+- `metaphor done '#N'`: proves a tracker issue is finished. It checks that each branch is committed, runs the per-change checks of each repository from a JSON map (`metaphor.done.json`), runs the checks of the apps that link a changed TypeScript library file and import it, and looks for a risk-register line for risky paths, for phone and desktop screenshots of screen changes, for open checkpoint questions and for the issue's status.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added

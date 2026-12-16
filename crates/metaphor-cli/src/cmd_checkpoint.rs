@@ -95,24 +95,21 @@ impl CheckpointCommand {
 /// A message when neither names a checkout.
 pub fn tracker(dit: Option<&Path>, name: Option<&str>) -> Result<DitWorkspace, String> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let mut found = match dit {
-        Some(dir) => {
-            let dir = if dir.is_absolute() {
-                dir.to_path_buf()
-            } else {
-                cwd.join(dir)
-            };
-            let name = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            DitWorkspace { name, dir }
-        }
-        None => {
-            let (_, root) = metaphor_workspace::find_and_load(&cwd)
-                .map_err(|error| format!("cannot find the workspace ({error}); pass --dit"))?;
-            dit_tracker::locate(&root)?
-        }
+    let mut found = if let Some(dir) = dit {
+        let dir = if dir.is_absolute() {
+            dir.to_path_buf()
+        } else {
+            cwd.join(dir)
+        };
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        DitWorkspace { name, dir }
+    } else {
+        let (_, root) = metaphor_workspace::find_and_load(&cwd)
+            .map_err(|error| format!("cannot find the workspace ({error}); pass --dit"))?;
+        dit_tracker::locate(&root)?
     };
     if let Some(name) = name {
         name.clone_into(&mut found.name);
@@ -167,45 +164,44 @@ fn update(
 
 /// Make the page when the issue has none, then set the goal when one is given.
 fn start(ws: &DitWorkspace, number: &str, goal: Option<&str>) -> Result<PathBuf, String> {
-    let page = match checkpoint::find_page(&ws.dir, number) {
-        Some(page) => page,
-        None => {
-            // DIT reads a bare number as an issue ref, so it is always asked for '#N'.
-            let issue = format!("#{number}");
-            let shown =
-                dit_tracker::run_text("dit", &["-W", &ws.name, "issue", "show", &issue], &ws.dir);
-            let title = dit_tracker::parse_issue(&shown).title;
-            if title.is_empty() {
-                return Err(format!(
-                    "DIT shows no issue #{number}; check the number with \
-                     `dit -W {} issue show '#{number}'`",
-                    ws.name
-                ));
-            }
-            let name = checkpoint::page_name(number, &title);
-            let made = dit_tracker::clean_command(
-                "dit",
-                &["-W", &ws.name, "docs", "new", KIND, &name],
-                &ws.dir,
-            )
-            .output();
-            let page = checkpoint::find_page(&ws.dir, number);
-            match (made, page) {
-                (Ok(out), Some(page)) if out.status.success() => page,
-                (made, _) => {
-                    let said = made.map_or_else(
-                        |error| error.to_string(),
-                        |out| {
-                            let err = String::from_utf8_lossy(&out.stderr);
-                            if err.trim().is_empty() {
-                                String::from_utf8_lossy(&out.stdout).trim().to_string()
-                            } else {
-                                err.trim().to_string()
-                            }
-                        },
-                    );
-                    return Err(format!("`dit docs new {KIND}` failed: {said}"));
-                }
+    let page = if let Some(page) = checkpoint::find_page(&ws.dir, number) {
+        page
+    } else {
+        // DIT reads a bare number as an issue ref, so it is always asked for '#N'.
+        let issue = format!("#{number}");
+        let shown =
+            dit_tracker::run_text("dit", &["-W", &ws.name, "issue", "show", &issue], &ws.dir);
+        let title = dit_tracker::parse_issue(&shown).title;
+        if title.is_empty() {
+            return Err(format!(
+                "DIT shows no issue #{number}; check the number with \
+                 `dit -W {} issue show '#{number}'`",
+                ws.name
+            ));
+        }
+        let name = checkpoint::page_name(number, &title);
+        let made = dit_tracker::clean_command(
+            "dit",
+            &["-W", &ws.name, "docs", "new", KIND, &name],
+            &ws.dir,
+        )
+        .output();
+        let page = checkpoint::find_page(&ws.dir, number);
+        match (made, page) {
+            (Ok(out), Some(page)) if out.status.success() => page,
+            (made, _) => {
+                let said = made.map_or_else(
+                    |error| error.to_string(),
+                    |out| {
+                        let err = String::from_utf8_lossy(&out.stderr);
+                        if err.trim().is_empty() {
+                            String::from_utf8_lossy(&out.stdout).trim().to_string()
+                        } else {
+                            err.trim().to_string()
+                        }
+                    },
+                );
+                return Err(format!("`dit docs new {KIND}` failed: {said}"));
             }
         }
     };
@@ -228,82 +224,84 @@ fn stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
 }
 
+/// A change to a parsed page; an error leaves the page as it was.
+type Change<'a> = Box<dyn FnOnce(&mut Checkpoint) -> Result<(), String> + 'a>;
+
 /// Apply one write command and return the page it changed.
 fn write(ws: &DitWorkspace, number: &str, command: &CheckpointCommand) -> Result<PathBuf, String> {
     let one = checkpoint::one_line;
-    let (message, change): (&str, Box<dyn FnOnce(&mut Checkpoint) -> Result<(), String>>) =
-        match command {
-            CheckpointCommand::Step {
-                did, proof, next, ..
-            } => (
-                "Record a step in",
-                Box::new(move |cp| {
-                    let proof = proof
-                        .as_deref()
-                        .filter(|p| !p.is_empty())
-                        .map(|p| format!(" ({})", one(p)))
-                        .unwrap_or_default();
-                    cp.done.push(format!("{} {}{proof}", stamp(), one(did)));
-                    cp.next_step = one(next);
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Next { text, .. } => (
-                "Change the next step in",
-                Box::new(move |cp| {
-                    cp.next_step = one(text);
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Decide { decision, why, .. } => (
-                "Record a decision in",
-                Box::new(move |cp| {
-                    cp.decisions
-                        .push(format!("{}: {}", one(decision), one(why)));
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Ask { question, .. } => (
-                "Record an open question in",
-                Box::new(move |cp| {
-                    cp.questions.push(Question::open(&one(question)));
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Answer { n, answer, .. } => (
-                "Answer a question in",
-                Box::new(move |cp| {
-                    let count = cp.questions.len();
-                    let question = n
-                        .checked_sub(1)
-                        .and_then(|i| cp.questions.get_mut(i))
-                        .ok_or_else(|| format!("there is no question {n} ({count} recorded)"))?;
-                    question.answer = one(answer);
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Where {
-                repo, path, branch, ..
-            } => (
-                "Record where the work is in",
-                Box::new(move |cp| {
-                    let prefix = format!("{repo}:");
-                    cp.where_.retain(|w| !w.starts_with(&prefix));
-                    cp.where_.push(format!("{repo}: {path} on {branch}"));
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Note { text, .. } => (
-                "Leave a note in",
-                Box::new(move |cp| {
-                    cp.notes.push(one(text));
-                    Ok(())
-                }),
-            ),
-            CheckpointCommand::Start { .. } | CheckpointCommand::Show { .. } => {
-                return Err("not a write command".to_string());
-            }
-        };
+    let (message, change): (&str, Change) = match command {
+        CheckpointCommand::Step {
+            did, proof, next, ..
+        } => (
+            "Record a step in",
+            Box::new(move |cp| {
+                let proof = proof
+                    .as_deref()
+                    .filter(|p| !p.is_empty())
+                    .map(|p| format!(" ({})", one(p)))
+                    .unwrap_or_default();
+                cp.done.push(format!("{} {}{proof}", stamp(), one(did)));
+                cp.next_step = one(next);
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Next { text, .. } => (
+            "Change the next step in",
+            Box::new(move |cp| {
+                cp.next_step = one(text);
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Decide { decision, why, .. } => (
+            "Record a decision in",
+            Box::new(move |cp| {
+                cp.decisions
+                    .push(format!("{}: {}", one(decision), one(why)));
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Ask { question, .. } => (
+            "Record an open question in",
+            Box::new(move |cp| {
+                cp.questions.push(Question::open(&one(question)));
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Answer { n, answer, .. } => (
+            "Answer a question in",
+            Box::new(move |cp| {
+                let count = cp.questions.len();
+                let question = n
+                    .checked_sub(1)
+                    .and_then(|i| cp.questions.get_mut(i))
+                    .ok_or_else(|| format!("there is no question {n} ({count} recorded)"))?;
+                question.answer = one(answer);
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Where {
+            repo, path, branch, ..
+        } => (
+            "Record where the work is in",
+            Box::new(move |cp| {
+                let prefix = format!("{repo}:");
+                cp.where_.retain(|w| !w.starts_with(&prefix));
+                cp.where_.push(format!("{repo}: {path} on {branch}"));
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Note { text, .. } => (
+            "Leave a note in",
+            Box::new(move |cp| {
+                cp.notes.push(one(text));
+                Ok(())
+            }),
+        ),
+        CheckpointCommand::Start { .. } | CheckpointCommand::Show { .. } => {
+            return Err("not a write command".to_string());
+        }
+    };
     update(
         ws,
         number,

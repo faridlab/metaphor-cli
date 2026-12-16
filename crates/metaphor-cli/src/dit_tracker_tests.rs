@@ -63,8 +63,11 @@ fn the_tracker_is_the_project_with_a_dit_config_not_a_code_cache() {
     .expect("manifest");
     std::fs::create_dir_all(root.join("apps/app/.dit/code")).expect("code cache");
     std::fs::create_dir_all(root.join("apps/team-dit/.dit")).expect("tracker");
-    std::fs::write(root.join("apps/team-dit/.dit/config.yaml"), "schema_version: 1\n")
-        .expect("config");
+    std::fs::write(
+        root.join("apps/team-dit/.dit/config.yaml"),
+        "schema_version: 1\n",
+    )
+    .expect("config");
     let found = super::locate(root).expect("a tracker");
     assert_eq!(found.name, "team-dit");
     assert_eq!(found.dir, root.join("apps/team-dit"));
