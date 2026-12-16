@@ -33,6 +33,8 @@ mod env_contract;
 mod cmd_hooks;
 mod cmd_info;
 mod cmd_shell;
+mod cmd_rust;
+mod inline_tests;
 mod cmd_checkpoint;
 mod cmd_done;
 mod done_check;
@@ -123,6 +125,10 @@ pub enum Command {
     /// Shell scripts: shellcheck with a ratchet baseline, strict mode, loopback addresses
     #[command(subcommand)]
     Shell(cmd_shell::ShellCommand),
+
+    /// Checks of a metaphor Rust service that the compiler and clippy do not hold
+    #[command(subcommand)]
+    Rust(cmd_rust::RustCommand),
 
     /// Keep where one long task stands in a checkpoint page of the DIT workspace
     Checkpoint(cmd_checkpoint::CheckpointArgs),
@@ -621,7 +627,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Rust(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
         print_banner();
     }
     dispatch(&cli)
@@ -672,6 +678,13 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
             let cwd = std::env::current_dir()?;
             let (manifest, root) = metaphor_workspace::find_and_load(&cwd)?;
             cmd_doctor::cmd_doctor(&manifest, &root, *json)
+        }
+        Command::Rust(command) => {
+            let status = cmd_rust::run(command);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
         }
         Command::Done(args) => {
             let status = cmd_done::run(args);

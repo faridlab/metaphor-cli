@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-16
+
+### Added
+
+- `metaphor rust inline-tests <files>`: fails when a hand-written Rust file holds an inline test module (`#[cfg(test)] mod x { .. }`, also behind `all(test, ..)` / `any(test, ..)`); unit tests belong in a sibling `<stem>_tests.rs` declared with `#[path]`. The first check of the `metaphor rust` group.
+
 ## [0.12.0] - 2026-12-16
 
 ### Added
