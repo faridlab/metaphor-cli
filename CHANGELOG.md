@@ -5,6 +5,21 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-16
+
+### Added
+
+- **`metaphor commit-guard`** refuses planning shorthand and AI attribution in commit messages
+  and in the comments a change adds (rust-rules NS08): wave and pass labels, plan phase names,
+  spec ids standing alone, test-matrix scores, council references, plan item numbers, AI
+  attribution lines and `Co-Authored-By` trailers. Modes: `commit-msg <file>` and
+  `pre-push [<remote>]` for the git hooks, `added-comments <range>`, and `history -n <count>`
+  for an audit. `--see <url>` (or `METAPHOR_COMMIT_GUARD_SEE`) names the page each fix points
+  at. A comment may opt out with `commit-guard:allow <reason>`. When git or a file cannot be
+  read it lets the action through. It replaces the Reelay workspace's `scripts/commit-guard.py`;
+  its findings match that script's line for line on the history of every Reelay repo
+  (7,297 commits) and on a planted corpus of about 7,000 findings.
+
 ## [0.7.1] - 2026-12-05
 
 ### Fixed
