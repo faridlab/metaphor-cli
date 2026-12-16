@@ -32,6 +32,36 @@ fn app_work_keeps_the_apps_it_names_else_those_it_references_else_every_app() {
 }
 
 #[test]
+fn an_app_named_only_by_an_alias_is_shown_beside_the_apps_holding_the_named_files() {
+    // #387: 'the console gate' in the title, while every file and rule it names is the service's.
+    let alias_only = Signals {
+        named: names(&["reelay-seller"]),
+        aliased: names(&["reelay-seller"]),
+        referenced: names(&["reelay-service"]),
+        ..Signals::default()
+    };
+    let choice = choose(&all(), &alias_only);
+    assert_eq!(choice.apps, ["reelay-service", "reelay-seller"]);
+    assert!(choice.narrowed && choice.named_elsewhere.is_empty());
+}
+
+#[test]
+fn an_app_named_in_full_or_by_an_alias_alone_keeps_the_brief_to_itself() {
+    let full = Signals {
+        named: names(&["reelay-seller"]),
+        referenced: names(&["reelay-service"]),
+        ..Signals::default()
+    };
+    assert_eq!(choose(&all(), &full).apps, ["reelay-seller"]);
+    let alone = Signals {
+        named: names(&["reelay-seller"]),
+        aliased: names(&["reelay-seller"]),
+        ..Signals::default()
+    };
+    assert_eq!(choose(&all(), &alone).apps, ["reelay-seller"]);
+}
+
+#[test]
 fn work_outside_the_apps_shows_only_apps_holding_a_named_file() {
     // #409: names reelay-service in passing, and deployment/media-worker/app.py.
     let outside = Signals {
