@@ -104,10 +104,20 @@ fn char_literal(src: &[char], at: usize) -> Option<usize> {
 /// The text with every comment, string and char literal replaced by spaces (newlines kept).
 #[must_use]
 pub fn blank_literals(text: &str) -> Vec<char> {
+    blank(text, false)
+}
+
+/// The text with every comment replaced by spaces, strings and char literals kept (newlines kept).
+#[must_use]
+pub fn blank_comments(text: &str) -> Vec<char> {
+    blank(text, true)
+}
+
+fn blank(text: &str, keep_strings: bool) -> Vec<char> {
     let src: Vec<char> = text.chars().collect();
     let n = src.len();
     let mut out = src.clone();
-    let mut blank = |from: usize, to: usize| {
+    let mut blank_range = |from: usize, to: usize| {
         for c in out.iter_mut().take(to.min(n)).skip(from) {
             if *c != '\n' {
                 *c = ' ';
@@ -119,7 +129,7 @@ pub fn blank_literals(text: &str) -> Vec<char> {
         let after_ident = i > 0 && is_ident(src[i - 1]);
         if starts_with(&src, i, "//") {
             let end = (i..n).find(|&j| src[j] == '\n').unwrap_or(n);
-            blank(i, end);
+            blank_range(i, end);
             i = end;
         } else if starts_with(&src, i, "/*") {
             let (mut depth, mut j) = (1, i + 2);
@@ -134,7 +144,7 @@ pub fn blank_literals(text: &str) -> Vec<char> {
                     j += 1;
                 }
             }
-            blank(i, j);
+            blank_range(i, j);
             i = j;
         } else if let Some((open, hashes)) = string_open(&src, i).filter(|_| !after_ident) {
             let end = if let Some(hashes) = hashes {
@@ -151,10 +161,14 @@ pub fn blank_literals(text: &str) -> Vec<char> {
                 }
                 end + 1
             };
-            blank(i, end);
+            if !keep_strings {
+                blank_range(i, end);
+            }
             i = end;
         } else if let Some(end) = char_literal(&src, i).filter(|_| !after_ident) {
-            blank(i, end);
+            if !keep_strings {
+                blank_range(i, end);
+            }
             i = end;
         } else {
             i += 1;
