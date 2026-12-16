@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.1] - 2026-12-17
+
+### Fixed
+
+- `metaphor brief`: an app named only by a short alias in the issue title (such as "console" in "behind the console gate") no longer takes the whole brief. The apps holding the files and rules the issue names are now shown beside it; an app named in full still keeps the brief to itself.
+
 ## [0.17.0] - 2026-12-16
 
 ### Added
