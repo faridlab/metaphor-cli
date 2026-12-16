@@ -33,6 +33,8 @@ mod env_contract;
 mod cmd_hooks;
 mod cmd_info;
 mod cmd_shell;
+mod baseline_guard;
+mod baseline_measure;
 mod cmd_rust;
 mod inline_tests;
 mod cmd_checkpoint;

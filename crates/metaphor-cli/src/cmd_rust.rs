@@ -1,9 +1,9 @@
 //! `metaphor rust`: the checks of a metaphor Rust service that no compiler or clippy lint holds.
 //! Each check's logic lives in its own module; this file reads the inputs and prints the report.
 
-use crate::inline_tests;
+use crate::{baseline_guard, inline_tests};
 use clap::Subcommand;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The reference section on `metaphor rust`, used when `--see` is not given.
 pub const DEFAULT_SEE: &str =
@@ -19,6 +19,24 @@ pub enum RustCommand {
         #[arg(long, env = "METAPHOR_RUST_SEE")]
         see: Option<String>,
     },
+    /// Fail when a ratchet file rises against the base branch (the files are listed in metaphor.baseline.yaml)
+    Baseline {
+        /// The repository's root (default: the git checkout around the current folder)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// The list of guarded files (default: <root>/metaphor.baseline.yaml)
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Check this commit instead of the working tree (the pre-push hook passes each pushed commit)
+        #[arg(long)]
+        rev: Option<String>,
+        /// Check a proposed file in place of a guarded one, and only that file: <guarded path>=<file>
+        #[arg(long, value_name = "PATH=FILE")]
+        candidate: Vec<String>,
+        /// When nothing rose, write each candidate over its guarded file (keeping that file's header)
+        #[arg(long, requires = "candidate")]
+        write: bool,
+    },
 }
 
 const INLINE_FIX: &str =
@@ -33,7 +51,7 @@ fn fix_lines(fix: &str, see: &str) {
 }
 
 /// The reason an OS error gives, without Rust's `(os error N)` suffix.
-fn reason(error: &std::io::Error) -> String {
+pub(crate) fn reason(error: &std::io::Error) -> String {
     let text = error.to_string();
     match text.rfind(" (os error ") {
         Some(at) if text.ends_with(')') => text[..at].to_string(),
@@ -79,6 +97,80 @@ fn inline_tests_check(files: &[PathBuf], see: &str) -> i32 {
     1
 }
 
+const CONFIG_FIX: &str = "list the ratchet files in metaphor.baseline.yaml at the repository root \
+     (`guarded:` entries of path, format, fix and see; `gate_files:` patterns), or pass --config";
+
+fn baseline_stop(message: &str, fix: &str) -> i32 {
+    eprintln!("FAIL baseline guard: {message}");
+    fix_lines(fix, baseline_guard::DEFAULT_SEE);
+    2
+}
+
+fn baseline(
+    root: Option<&Path>,
+    config: Option<&Path>,
+    rev: Option<String>,
+    candidates: &[String],
+    write: bool,
+) -> i32 {
+    let root = if let Some(root) = root {
+        root.to_path_buf()
+    } else {
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let top = crate::dit_tracker::clean_command("git", &["rev-parse", "--show-toplevel"], &cwd)
+            .output()
+            .ok()
+            .filter(|out| out.status.success());
+        let Some(top) = top else {
+            return baseline_stop(
+                "not inside a git checkout",
+                "run it inside the repository's checkout, or pass --root",
+            );
+        };
+        PathBuf::from(String::from_utf8_lossy(&top.stdout).trim())
+    };
+    let config_path =
+        config.map_or_else(|| root.join(baseline_guard::CONFIG_FILE), Path::to_path_buf);
+    let (loaded, gate_files) = match baseline_guard::Config::load(&config_path) {
+        Ok(loaded) => loaded,
+        Err(err) => {
+            return baseline_stop(
+                &format!("cannot read {}: {err}", config_path.display()),
+                CONFIG_FIX,
+            )
+        }
+    };
+    let mut proposed = Vec::new();
+    for given in candidates {
+        let (path, file) = given.split_once('=').unwrap_or((given, ""));
+        if file.is_empty() || !loaded.guarded.iter().any(|g| g.path == path) {
+            return baseline_stop(
+                &format!("--candidate needs <guarded path>=<file>, got {given}"),
+                &format!(
+                    "name a guarded file of {} before the `=`",
+                    config_path.display()
+                ),
+            );
+        }
+        match std::fs::read_to_string(file) {
+            Ok(text) => proposed.push((path.to_string(), text)),
+            Err(error) => {
+                return baseline_stop(
+                    &format!("cannot read the candidate {file}: {}", reason(&error)),
+                    "pass the file the update step wrote",
+                )
+            }
+        }
+    }
+    let run = baseline_guard::Run {
+        root,
+        rev,
+        candidates: proposed,
+        write,
+    };
+    baseline_guard::run(&run, &loaded, &gate_files)
+}
+
 /// Run one `metaphor rust` check; the exit status is 0 clean, 1 findings, 2 not run.
 #[must_use]
 pub fn run(command: &RustCommand) -> i32 {
@@ -86,5 +178,18 @@ pub fn run(command: &RustCommand) -> i32 {
         RustCommand::InlineTests { files, see } => {
             inline_tests_check(files, see.as_deref().unwrap_or(DEFAULT_SEE))
         }
+        RustCommand::Baseline {
+            root,
+            config,
+            rev,
+            candidate,
+            write,
+        } => baseline(
+            root.as_deref(),
+            config.as_deref(),
+            rev.clone(),
+            candidate,
+            *write,
+        ),
     }
 }
