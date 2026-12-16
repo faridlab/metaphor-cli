@@ -499,6 +499,18 @@ metaphor done '#382' --repo ../wt382/reelay-ui --repo ../wt382/reelay-seller --s
 metaphor done '#390' --plan
 ```
 
+### `metaphor rust inline-tests`
+
+`metaphor rust` groups the checks of a metaphor Rust service that the compiler and clippy do not hold. `inline-tests` fails when a hand-written source file holds an inline test module. Unit tests live in a sibling file, declared from the source file as `#[cfg(test)] #[path = "<stem>_tests.rs"] mod tests;`, so the source file stays short while the tests keep the same private access. The check rejects `#[cfg(test)] mod <name> { .. }`, also behind a nested cfg such as `all(test, ..)` or `any(test, ..)`. A module under `not(test)` is no test module. Comments, strings and char literals are blanked before matching, so text that only looks like a test module does not count. Pass the hand-written files only: generated files are exempt by not being passed. Exit codes: 0 clean, 1 an inline test module, 2 a file could not be read.
+
+| Flag | Effect |
+| --- | --- |
+| `--see <URL>` | The page each `see:` line points at (env `METAPHOR_RUST_SEE`). |
+
+```
+metaphor rust inline-tests src/domain/order.rs src/application/services/pay_service.rs
+```
+
 ### `metaphor docker` and `metaphor deploy`
 
 Both are passthroughs to the `metaphor-dev` plugin and read `metaphor.deploy.yaml` at the workspace root. They are documented in the [Plugin passthrough](#plugin-passthrough-commands) section below.
