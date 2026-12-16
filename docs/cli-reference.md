@@ -206,6 +206,25 @@ Checks, by category:
 
 **Exit code.** `0` when every check is OK or WARN, `1` when any check is FAIL. Ship `doctor` as a pre-flight in CI to catch drift before a build.
 
+### `metaphor commit-guard`
+
+Refuses planning shorthand and AI attribution in commit messages and in the comments a change adds, so a message or comment still makes sense a year later, without the conversation it was written in (rust-rules NS08). It needs no workspace: a repository's git hooks run it.
+
+```bash
+metaphor commit-guard commit-msg .git/COMMIT_EDITMSG    # the commit-msg hook
+metaphor commit-guard added-comments origin/main...HEAD # the comments a range adds
+metaphor commit-guard pre-push origin                   # the pre-push hook; reads git's lines on stdin
+metaphor commit-guard history -n 300                    # audit the last 300 messages; rewrites nothing
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--see <url>` | The page each `see:` line points at (also `METAPHOR_COMMIT_GUARD_SEE`). Default: the handbook's NS08 section. |
+
+What it refuses: an AI attribution line (`Generated with Claude`, the robot emoji, a `Claude-Session:` trailer, a claude.ai/code link), a `Co-Authored-By:` trailer, wave or pass labels (`W2 P3`, `wave 4`, `pass 2`), plan phase names (`phase 2`), council references, spec or test ids standing alone (`H-7`), test-matrix scores (`44/44`, `12/12 green`), and plan item numbers (`plan item 3.2`, a subject that opens `3.2:`). In a comment an id may follow a plain sentence as a pointer, and a line may opt out with `commit-guard:allow <reason>` (a compiler pass, a protocol phase). Comments are read only in source files, never in `docs/`, `artifacts/`, `design/`, generated output or lock files. `pre-push` checks only the commits the remote's `main` does not hold, and a merge subject is git's own. Each finding names its place and rule, and each rule fired is followed once by a `fix:` and a `see:` line.
+
+**Exit code.** `0` clean, `1` a finding, `2` a usage error. When git or a file cannot be read it says so and exits `0`: a broken checker never blocks a commit.
+
 ### `metaphor show projects`
 
 JSON-friendly inspection of the full project list.

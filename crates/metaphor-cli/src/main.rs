@@ -22,6 +22,8 @@ mod cli_reference_tests;
 mod cmd_add;
 mod cmd_build;
 mod cmd_clean;
+mod cmd_commit_guard;
+mod commit_guard;
 mod cmd_compose;
 mod cmd_doctor;
 mod compose_images;
@@ -100,6 +102,16 @@ pub enum Command {
     Doctor {
         #[arg(long)]
         json: bool,
+    },
+
+    /// Refuse planning shorthand and AI attribution in commit messages and added comments
+    /// (the commit-msg and pre-push hooks run it)
+    CommitGuard {
+        #[command(subcommand)]
+        mode: cmd_commit_guard::CommitGuardMode,
+        /// The page each `see:` line points at
+        #[arg(long, global = true, env = "METAPHOR_COMMIT_GUARD_SEE", default_value = commit_guard::DEFAULT_SEE)]
+        see: String,
     },
 
     /// Enter the classic interactive REPL.
@@ -558,8 +570,9 @@ fn main() -> Result<()> {
         env_logger::init();
     }
 
-    // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON.
-    if !raw.iter().any(|a| a == "--json") {
+    // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
+    // hook's output is read by the person committing: a banner there is noise.
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. }) {
         print_banner();
     }
     dispatch(&cli)
@@ -610,6 +623,13 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
             let cwd = std::env::current_dir()?;
             let (manifest, root) = metaphor_workspace::find_and_load(&cwd)?;
             cmd_doctor::cmd_doctor(&manifest, &root, *json)
+        }
+        Command::CommitGuard { mode, see } => {
+            let status = cmd_commit_guard::run(mode, see);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
         }
         Command::Repl => repl::run(),
         Command::Ui => cmd_ui::cmd_ui(),

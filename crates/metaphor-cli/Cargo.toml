@@ -30,6 +30,9 @@ toml = { workspace = true }
 # Human-readable timestamps (cache stats)
 chrono = { workspace = true }
 
+# commit-guard: its patterns need look-around and back-references
+fancy-regex = "0.14"
+
 # Color output
 colored = "2"
 
