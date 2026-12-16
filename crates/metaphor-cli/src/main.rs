@@ -28,6 +28,7 @@ mod cmd_compose;
 mod cmd_doctor;
 mod compose_images;
 mod cmd_env;
+mod cmd_hooks;
 mod cmd_info;
 mod cmd_plugin_add;
 mod cmd_plugins;
@@ -35,6 +36,7 @@ mod cmd_pull;
 mod cmd_sync;
 mod cmd_ui;
 mod crate_source;
+mod git_hooks;
 mod graph;
 mod manifest;
 mod overview;
@@ -103,6 +105,10 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+
+    /// Git hooks: check that the workspace and each working clone run theirs
+    #[command(subcommand)]
+    Hooks(cmd_hooks::HooksCommand),
 
     /// Refuse planning shorthand and AI attribution in commit messages and added comments
     /// (the commit-msg and pre-push hooks run it)
@@ -572,7 +578,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. }) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_)) {
         print_banner();
     }
     dispatch(&cli)
@@ -623,6 +629,13 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
             let cwd = std::env::current_dir()?;
             let (manifest, root) = metaphor_workspace::find_and_load(&cwd)?;
             cmd_doctor::cmd_doctor(&manifest, &root, *json)
+        }
+        Command::Hooks(command) => {
+            let status = cmd_hooks::run(command)?;
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
         }
         Command::CommitGuard { mode, see } => {
             let status = cmd_commit_guard::run(mode, see);

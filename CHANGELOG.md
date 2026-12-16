@@ -5,6 +5,21 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-16
+
+### Added
+
+- **`metaphor hooks check`** reports the repositories of a workspace whose git hooks do not run:
+  the workspace itself and each working clone in `metaphor.yaml` that is checked out (a
+  project that is not a pinned module or crate). A repository fails when `core.hooksPath` is not
+  its `.githooks` folder, the folder has no `pre-push` hook, or a hook git runs by name is not
+  executable; each failure comes with its fix. `--quiet`, `--json` and `--path <dir>`. From a
+  linked worktree it checks the main checkout. `metaphor doctor` reports the same as warnings
+  under **git hooks**. It replaces the Reelay workspace's `scripts/check-hooks.py`, with the
+  same lines on the Reelay workspace and on a workspace planted with every failure.
+- **`git_hooks: exempt: <reason>`** on a project in `metaphor.yaml`: a repository that carries no
+  hooks on purpose is listed with that reason and never fails the check.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added

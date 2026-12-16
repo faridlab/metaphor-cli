@@ -90,6 +90,33 @@ pub struct Project {
     /// `metaphor pull` clones it when it is missing and fast-forwards it to its branch.
     #[serde(default = "pinned_by_default", skip_serializing_if = "is_pinned")]
     pub pin: bool,
+    /// The project's own git hooks. `metaphor hooks check` expects every working clone to run
+    /// them; a project that carries none on purpose gives the reason under `exempt`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git_hooks: Option<GitHooks>,
+}
+
+/// What a project says about its git hooks.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GitHooks {
+    /// Why this repository runs no git hooks; set, `metaphor hooks check` lists it and moves on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exempt: Option<String>,
+}
+
+impl Project {
+    /// Why this project runs no git hooks, when it says so.
+    #[must_use]
+    pub fn hooks_exemption(&self) -> Option<&str> {
+        self.git_hooks.as_ref().and_then(|hooks| hooks.exempt.as_deref())
+    }
+
+    /// Whether this project is a working clone, where changes are committed and pushed: a
+    /// project that is not a pinned module or crate. Pinned clones are synced read-only.
+    #[must_use]
+    pub fn is_working_clone(&self) -> bool {
+        !self.pin || !matches!(self.project_type, ProjectType::Module | ProjectType::Crate)
+    }
 }
 
 fn pinned_by_default() -> bool {
@@ -533,6 +560,7 @@ mod tests {
             crate_name: None,
             depends_on: deps.iter().map(|s| s.to_string()).collect(),
             pin: true,
+            git_hooks: None,
         }
     }
 
@@ -619,6 +647,7 @@ mod tests {
                     crate_name: None,
                     depends_on: vec![],
                     pin: true,
+                    git_hooks: None,
                 },
                 Project {
                     name: "inner".into(),
@@ -629,6 +658,7 @@ mod tests {
                     crate_name: None,
                     depends_on: vec![],
                     pin: true,
+                    git_hooks: None,
                 },
             ],
         };
@@ -747,6 +777,7 @@ mod tests {
             crate_name: crate_name.map(str::to_string),
             depends_on: vec![],
             pin: true,
+            git_hooks: None,
         }
     }
 

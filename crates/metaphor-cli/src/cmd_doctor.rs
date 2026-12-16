@@ -203,10 +203,44 @@ pub fn run_checks(manifest: &Manifest, workspace_root: &Path) -> Vec<Check> {
         }
     }
 
+    hook_checks(&mut checks, manifest, workspace_root);
     checks
 }
 
 /// One `[FAIL]` per denied image, or one `[OK]` per clean compose file.
+/// The workspace and each working clone: whether its git hooks run.
+fn hook_checks(checks: &mut Vec<Check>, manifest: &Manifest, workspace_root: &Path) {
+    // ---- git hooks ----
+    // A working clone whose hooks are off runs none of its commit and push checks. A warning, not
+    // a failure: a CI clone installs no hooks.
+    let root = crate::git_hooks::main_checkout(workspace_root);
+    for report in crate::git_hooks::check_workspace(manifest, &root) {
+        match report.verdict {
+            crate::git_hooks::Verdict::Runs => {
+                checks.push(Check::ok(
+                    "git hooks",
+                    format!("{} runs its hooks", report.name),
+                ));
+            }
+            crate::git_hooks::Verdict::Exempt(reason) => {
+                checks.push(Check::ok(
+                    "git hooks",
+                    format!("{} is exempt: {reason}", report.name),
+                ));
+            }
+            crate::git_hooks::Verdict::Off(problems) => {
+                let fix = crate::git_hooks::fix_for(&report.path);
+                checks.push(Check::warn(
+                    "git hooks",
+                    format!("{} runs no git hooks", report.name),
+                    problems.join("; "),
+                    Some(&fix),
+                ));
+            }
+        }
+    }
+}
+
 fn image_checks(checks: &mut Vec<Check>, workspace_root: &Path, files: &[PathBuf]) {
     for file in files {
         let shown = file.strip_prefix(workspace_root).unwrap_or(file).display();

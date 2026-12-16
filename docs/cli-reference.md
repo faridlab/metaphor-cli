@@ -201,6 +201,9 @@ Checks, by category:
 - `missing .dockerignore` — WARN if a `Dockerfile` exists but `.dockerignore` does not. Hint tells the user what minimal content to drop in.
 - `metaphor.env.yaml invalid YAML` / `metaphor.build.yaml invalid YAML` / `compose.fragment.yml invalid YAML` — WARN if any convention file is unparseable. Absent files are skipped silently.
 
+**git hooks** (the workspace and each working clone)
+- WARN for a repository whose hooks do not run, with the fix; an exempt project is listed with its reason. See `metaphor hooks check`.
+
 **plugins**
 - For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR`, `$PATH` or `~/.metaphor/bin`, WARN otherwise.
 
@@ -224,6 +227,37 @@ metaphor commit-guard history -n 300                    # audit the last 300 mes
 What it refuses: an AI attribution line (`Generated with Claude`, the robot emoji, a `Claude-Session:` trailer, a claude.ai/code link), a `Co-Authored-By:` trailer, wave or pass labels (`W2 P3`, `wave 4`, `pass 2`), plan phase names (`phase 2`), council references, spec or test ids standing alone (`H-7`), test-matrix scores (`44/44`, `12/12 green`), and plan item numbers (`plan item 3.2`, a subject that opens `3.2:`). In a comment an id may follow a plain sentence as a pointer, and a line may opt out with `commit-guard:allow <reason>` (a compiler pass, a protocol phase). Comments are read only in source files, never in `docs/`, `artifacts/`, `design/`, generated output or lock files. `pre-push` checks only the commits the remote's `main` does not hold, and a merge subject is git's own. Each finding names its place and rule, and each rule fired is followed once by a `fix:` and a `see:` line.
 
 **Exit code.** `0` clean, `1` a finding, `2` a usage error. When git or a file cannot be read it says so and exits `0`: a broken checker never blocks a commit.
+
+### `metaphor hooks check`
+
+Reports the repositories whose git hooks do not run. A clone whose `core.hooksPath` does not point at its own `.githooks` folder runs no commit-msg check and no pre-push gate, and nothing says so. It checks the workspace itself and each working clone in `metaphor.yaml` that is checked out (a project that is not a pinned module or crate). From a linked worktree of the workspace it checks the main checkout, where the clones live.
+
+```bash
+metaphor hooks check                       # every repository, one line each
+metaphor hooks check --quiet               # only the repositories with a problem
+metaphor hooks check --path apps/web --json
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--quiet` | Print only the repositories with a problem. |
+| `--json` | Emit `{ "repos": [ { name, path, kind, status, problems, reason, fix } ] }` under the standard envelope. |
+| `--path <dir>` | Check only that repository, with its exemption from the manifest. |
+
+Per repository: `core.hooksPath` is `.githooks` (or the absolute path of that folder), the folder holds a `pre-push` hook, and every hook git runs by name is executable (helpers the hooks source need not be). A problem line is followed by its fix. A project that carries no hooks on purpose says why in the manifest, and is listed as `exempt` with that reason:
+
+```yaml
+- name: tracker
+  type: docs-site
+  path: apps/tracker
+  pin: false
+  git_hooks:
+    exempt: "the tracker CLI commits and pushes this repository on its own"
+```
+
+`metaphor doctor` reports the same under **git hooks**, as warnings.
+
+**Exit code.** `0` when every repository runs its hooks or is exempt, `1` when one does not.
 
 ### `metaphor show projects`
 

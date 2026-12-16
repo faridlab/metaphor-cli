@@ -354,6 +354,7 @@ mod tests {
             crate_name: None,
             depends_on: vec![],
             pin: true,
+            git_hooks: None,
         }
     }
 
