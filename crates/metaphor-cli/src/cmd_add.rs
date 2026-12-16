@@ -85,6 +85,7 @@ pub fn cmd_add(args: AddArgs<'_>) -> Result<()> {
         crate_name: None,
         depends_on: args.depends_on.to_vec(),
         pin: true,
+        git_hooks: None,
     };
 
     // --clone: immediately clone the remote into path and record lock entry

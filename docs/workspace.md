@@ -29,6 +29,8 @@ remote: <string>        # optional, git remote URL; omitted when not set
 ref: <string>           # optional, git ref to pin (tag, branch, or commit hash)
 crate: <string>         # optional, package name to look up in refs_from's Cargo.lock (defaults to name)
 depends_on: [<string>]  # optional, list of project names this one depends on
+git_hooks:               # optional
+  exempt: <string>      # why this repository runs no git hooks; `metaphor hooks check` lists it and moves on
 ```
 
 YAML field name is `type` (the Rust field is `project_type` with `#[serde(rename = "type")]`).
