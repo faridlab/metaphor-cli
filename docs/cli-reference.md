@@ -390,6 +390,33 @@ Lookup order for each var: **process environment → per-project `<project>/.env
 
 **`.env` parser.** Supports blank lines, full-line `#` comments, optional `export ` prefix, double/single-quoted values (quotes stripped, inner `#` kept literal), and unquoted values with trailing `# comment` stripped. No escape sequences, no `$VAR` interpolation — enough for the vast majority of hand-written `.env` files.
 
+### `metaphor env contract`
+
+Check that a workspace's compose files, their `.env.*.example` files and the env vars each backend service reads agree. The example beside a compose file is that stack's contract. The command reads only `*.example` files, never a real `.env`.
+
+| Flag | Effect |
+| --- | --- |
+| `--root <DIR>` | Workspace root (default: the workspace around the current folder). |
+| `--deployment <DIR>` | Folder holding `compose*.yaml` and `.env.*.example` (default: `<root>/deployment`). |
+| `--service <DIR>` | A backend service checkout; repeat it for several (default: every `backend-service` project in `metaphor.yaml`). |
+| `--allowlist <FILE>` | The reasoned exceptions (default: `<deployment>/env-contract.allowlist`, when present; a named file must exist). |
+| `--see <URL>` | The page each `see:` line points at (env `METAPHOR_ENV_CONTRACT_SEE`). |
+| `--quiet` | Print findings only, not the list of documented defaults. |
+
+What it checks:
+
+1. **Compose references.** Each `${VAR}`, `${VAR:?msg}` or `$VAR` that has no default must have an active `VAR=` line in the matching example. `compose.<name>.yaml` pairs with `.env.<name>.example`, and `compose.yaml` pairs with `.env.prod.example`. A reference with a real default is listed as one of the stack's documented fallbacks.
+2. **Empty defaults.** `${VAR:-}` and `${VAR-}` hand the service an empty string, so they fail unless the variable is allowlisted as `empty-default`.
+3. **Service reads.** These are the variables a service reads: `env::var("X")`, the quoted names in a file that reads env through a lookup, and `${VAR}` in its `config/*.yml`. Each one must be declared for the dev and prod stacks: in the example, as a key under compose `environment:`, or, for prod, in the service's own `.env.prod.example`. A commented `# VAR=` line counts as declared, since it documents an optional variable. A variable allowlisted as `required` must be set for real in every stack.
+
+The allowlist holds one entry per line, `<kind> <NAME> <reason of at least 10 characters>`. Its kinds are `empty-default`, `required`, `service-read`, `service-read-dev` and `service-read-prod`. An entry that no longer matches anything fails the run, so the list cannot rot.
+
+Each kind of finding prints a `fix:` and a `see:` line once. The exit status is 0 when the check is clean, 1 when there are findings, and 2 when the check could not run (for example, a service that is not a git checkout).
+
+```
+metaphor env contract --quiet --allowlist deployment/scripts/env-contract.allowlist
+```
+
 ### `metaphor docker` and `metaphor deploy`
 
 Both are passthroughs to the `metaphor-dev` plugin and read `metaphor.deploy.yaml` at the workspace root. They are documented in the [Plugin passthrough](#plugin-passthrough-commands) section below.
