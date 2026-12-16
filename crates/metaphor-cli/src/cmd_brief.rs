@@ -70,6 +70,9 @@ pub struct Choice {
 pub struct Signals {
     /// Apps the issue names by name or alias.
     pub named: Vec<String>,
+    /// The apps in `named` that only a short alias in the title names ('console gate'): a weaker
+    /// signal than a full name, because an alias is an ordinary word too.
+    pub aliased: Vec<String>,
     /// Apps that hold something the issue names exactly.
     pub referenced: Vec<String>,
     /// Framework repos the issue names.
@@ -83,7 +86,8 @@ pub struct Signals {
 /// The places shown, without `--app`: the places the named files live in. Work outside the apps
 /// (the workspace's folders, a framework repo) shows only the apps that hold a named file; apps
 /// named only by name are mentioned. App work keeps the apps it names, else those it references,
-/// else every app.
+/// else every app. When an app is named only by an alias, the apps holding what the issue names
+/// are shown beside it.
 #[must_use]
 pub fn choose(all_apps: &[String], s: &Signals) -> Choice {
     if s.outside {
@@ -101,8 +105,17 @@ pub fn choose(all_apps: &[String], s: &Signals) -> Choice {
             named_elsewhere,
         };
     }
-    let apps = if s.named.is_empty() {
+    // An alias is an ordinary word too ('the console gate'), so an app it names may not be where
+    // the named files are: show the apps holding them as well, never instead.
+    let weak = s.named.iter().any(|n| s.aliased.contains(n));
+    let apps: Vec<String> = if s.named.is_empty() {
         s.referenced.clone()
+    } else if weak {
+        all_apps
+            .iter()
+            .filter(|a| s.named.contains(a) || s.referenced.contains(a))
+            .cloned()
+            .collect()
     } else {
         s.named.clone()
     };
@@ -203,8 +216,15 @@ fn signals(
         .upstream_repos()
         .iter()
         .map(|(n, p)| (n.as_str(), p.phrases.as_slice()));
+    let named = apps_named(title, body, ws.map.apps.keys(), &aliases);
+    let in_full = apps_named(title, body, ws.map.apps.keys(), &[]);
     Signals {
-        named: apps_named(title, body, ws.map.apps.keys(), &aliases),
+        aliased: named
+            .iter()
+            .filter(|n| !in_full.contains(n))
+            .cloned()
+            .collect(),
+        named,
         referenced: ws
             .apps
             .iter()
