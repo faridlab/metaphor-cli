@@ -441,6 +441,36 @@ metaphor shell check --changed
 metaphor shell guard --baseline scripts/shell-guard.baseline
 ```
 
+### `metaphor brief`
+
+Builds one short page per tracker issue for an AI agent to read before it starts work, so it does not read every rule page and search by guesswork. It gathers only what the issue needs from sources that already exist, and is sure only of what the issue names exactly:
+
+- the issue, its status read as the page is built, and its latest three comments (`dit -W <tracker> issue show`), with the issue's checkpoint summary first when it has one;
+- one section per place the work is in. An app gets the files the issue names (paths with or without `src/`, bare file names, migration stamps, the enforcers of the spec rules it cites by id or by a rare error code, the hook file of each state machine it names, the homes of the code names it uses), where things live, the spec rules on those files, their users one step out (`dit code users`) and the tests beside both, the users in the apps that link a library, the linked packages, "Start from" when a scaffold covers a named file, its checks and its test line;
+- a section for the workspace's own folders when the issue names a file or folder there, or an area by one of its phrases; then only the apps that hold a named file get sections, and an app the issue names only in passing is mentioned. Files the map lists as context (product docs) are listed without checks;
+- a section per framework repo the issue names, read from beside the workspace (`BRIEF_UPSTREAM_ROOT` overrides the map's root);
+- the map's practical notes for the kinds of work shown, the `metaphor done` line for the app and workspace sections, and the rules page cut to the kinds shown (with no language, the map's general sections). A path the shown lines name that no checkout has is listed as a stale pointer.
+
+Size and the places shown go to stderr. Exit codes: 0 built (or the map holds), 1 `--check` found problems, 2 not run (no workspace, map, rules page or issue).
+
+| Flag | Effect |
+| --- | --- |
+| `--app <NAME>` | A place to read: an app (full name or alias), a framework repo, or the workspace's own name; repeat for more. Default: the places the issue names. |
+| `--words <WORD>...` | The search words for `--guesses` (default: from the title). |
+| `--guesses` | Also list three files `dit code where` ranks for the words, marked as guesses. |
+| `--out <FILE>` | Write the page there instead of printing it. |
+| `--map <FILE>` | The map (default: `metaphor.brief.json` beside `metaphor.yaml`). |
+| `--dit <DIR>`, `--dit-workspace <NAME>` | The tracker, as for `metaphor checkpoint`. |
+| `--check` | Build no page: hold the map to the rules page and the checkouts (each named table row matches one row, the split marker and named sections exist, worked examples, landmarks and workspace folders exist, every app has a `metaphor.done.json` entry and the same screen flag, hook fields sit on one line, the machines tests load are parsed, and no path the rules page names is gone). |
+
+The map is JSON: `apps` (per app, in section order: `kind`, `ui`, `checks`, `start_from`, `tests`), `aliases`, `rules` (`file`, `split_section`, `split_marker`, `rows_of`, `general_sections`, `tracking_section`, `scaffold_section`), `tests` (per kind), `landmarks`, `screen_check`, `upstream` (`root`, `repos` with `phrases` and `landmarks`), `workspace` (`checks`, `context` globs, `areas` per folder with `phrases`) and `notes` (`text`, optional `kinds`). A `start_from` line is text, shown always, or `{"text", "covers"}`, shown only when a named file matches a glob; `{tests}` in a check line lists the tests found, and the line is left out when there are none.
+
+```
+metaphor brief '#409'
+metaphor brief '#213' --app webapp --app widget --out /tmp/brief-213.md
+metaphor brief --check
+```
+
 ### `metaphor checkpoint`
 
 Keeps where one long task stands in a page of the workspace's DIT tracker, so an agent whose context fills, or that hands the work to another, loses nothing. The page is the tracker's `checkpoint` document kind, at `docs/checkpoints/<n>-<title>.md`, with the sections Goal, Next step, Done, Decisions, Open questions, Where the work is and Notes for the next agent. Each write is one commit of that page alone in the tracker repository, so whatever else is staged there stays as it was. Exit codes: 0 done, 1 refused or failed (and `show` when the issue has no page).

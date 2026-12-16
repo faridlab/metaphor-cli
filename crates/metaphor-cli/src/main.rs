@@ -40,6 +40,16 @@ mod boundary_check;
 mod mutants;
 mod cmd_rust;
 mod inline_tests;
+mod cmd_brief;
+mod brief_check;
+mod brief_files;
+mod brief_part;
+mod brief_map;
+mod brief_page;
+mod brief_read;
+mod brief_spec;
+mod brief_text;
+mod brief_workspace;
 mod cmd_checkpoint;
 mod cmd_done;
 mod done_check;
@@ -134,6 +144,10 @@ pub enum Command {
     /// Checks of a metaphor Rust service that the compiler and clippy do not hold
     #[command(subcommand)]
     Rust(cmd_rust::RustCommand),
+
+    /// One short page per tracker issue for an AI agent to read before it starts: the issue, the
+    /// files it names, their users and tests, the checks and the rules that apply
+    Brief(cmd_brief::BriefArgs),
 
     /// Keep where one long task stands in a checkpoint page of the DIT workspace
     Checkpoint(cmd_checkpoint::CheckpointArgs),
@@ -632,7 +646,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Rust(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Brief(_) | Command::Rust(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
         print_banner();
     }
     dispatch(&cli)
@@ -693,6 +707,13 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
         }
         Command::Done(args) => {
             let status = cmd_done::run(args);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
+        }
+        Command::Brief(args) => {
+            let status = cmd_brief::run(args);
             if status != 0 {
                 std::process::exit(status);
             }

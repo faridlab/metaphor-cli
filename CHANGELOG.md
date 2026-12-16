@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-16
+
+### Added
+
+- `metaphor brief '#N'`: one short page per tracker issue for an AI agent to read before it starts: the issue and its fresh status, the files it names per app (and in the workspace's own folders, and in framework repos it names), their spec rules, users one step out and tests, the checks before merge, practical notes and the rules-page sections that apply. Workspace knowledge lives in `metaphor.brief.json`; `--check` holds that map to the rules page and the checkouts. Ported from a workspace script, with these changes: the header's note is printed instead of a placeholder; a status of `backlog` or `todo` says to claim the issue; paths of any kind (a Python service, a shell script, a folder) are found outside the apps, and work there shows only the sections it touches; "Start from" appears only when a scaffold covers a named file; check lines that point at a test list are left out when none was found; stale paths in the shown lines are reported.
+
 ## [0.16.0] - 2026-12-16
 
 ### Added
