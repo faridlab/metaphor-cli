@@ -417,6 +417,30 @@ Each kind of finding prints a `fix:` and a `see:` line once. The exit status is 
 metaphor env contract --quiet --allowlist deployment/scripts/env-contract.allowlist
 ```
 
+### `metaphor shell check`
+
+Checks a repository's shell scripts. `metaphor shell update` rewrites the shellcheck baseline, and `metaphor shell guard` compares it with `origin/main`. Exit codes: 0 clean, 1 findings, 2 the check could not run (no shellcheck, or no `origin/main` for `guard`).
+
+| Flag | Effect |
+| --- | --- |
+| `--root <DIR>` | The checkout whose scripts to check (default: the git checkout around the current folder). |
+| `--paths <P>...` | Paths to check, relative to the root (default: `deployment .githooks`). |
+| `--baseline <FILE>` | The shellcheck ratchet, relative to the root (default: `deployment/scripts/shell-hygiene.baseline`). |
+| `--see <URL>` | The page each `see:` line points at (env `METAPHOR_SHELL_SEE`). |
+| `--changed` | `check` only: run shellcheck on just the files changed against `origin/main` or not yet committed. The text checks always read every file. |
+
+The checks:
+
+1. **shellcheck at its default severity, against a per-file ratchet.** Each baseline row is `<file> TAB shellcheck TAB <count>`. A file may not go above its recorded count, and a file with no row must be clean. When a count falls, the run asks for `metaphor shell update`, which refuses to write a count that rose.
+2. **Strict mode.** A bash script must set `-e` and `pipefail`, and a POSIX sh script must set `-e`. A script that must keep going past a failed command says `# strict-mode-ok: <reason>` in its first 40 lines. A shell file with no shebang is a sourced fragment and is skipped.
+3. **Loopback.** `localhost` as the host of a database URL, or in a health check or probe, must be `127.0.0.1`. On a dual-stack machine, `localhost` resolves to `::1` first. `*.localhost` names are fine. The check reads shell files, compose files and `.env` examples. A line that must keep `localhost` says `localhost-ok: <reason>`.
+4. **Disables say why.** A `# shellcheck disable=SCnnnn` line needs a comment line directly above it, or text after the codes.
+
+```
+metaphor shell check --changed
+metaphor shell guard --baseline scripts/shell-guard.baseline
+```
+
 ### `metaphor docker` and `metaphor deploy`
 
 Both are passthroughs to the `metaphor-dev` plugin and read `metaphor.deploy.yaml` at the workspace root. They are documented in the [Plugin passthrough](#plugin-passthrough-commands) section below.
