@@ -5,6 +5,13 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-16
+
+### Added
+
+- `metaphor rust mutants files`: prints the hand-written, non-test `.rs` files of a service's pure folders (`--folders`, default `src/domain`), the input of a cargo-mutants run; generated files (a schema banner, or not listed under `user_owned:` in `metaphor.codegen.yaml`) are left out.
+- `metaphor rust mutants report <mutants.out>`: a Markdown report of a cargo-mutants run, with totals, the files with the most survivors and every survivor by file (`--title`, `--elapsed`, `--top`).
+
 ## [0.15.0] - 2026-12-16
 
 ### Added
