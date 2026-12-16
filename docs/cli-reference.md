@@ -511,6 +511,35 @@ metaphor done '#390' --plan
 metaphor rust inline-tests src/domain/order.rs src/application/services/pay_service.rs
 ```
 
+### `metaphor rust baseline`
+
+Fails when a ratchet file rises against the base branch. A ratchet records how much known debt a repository allows (a clippy count per folder, a list of uncovered error codes, the exceptions in `deny.toml`, the lint levels in `Cargo.toml`); each may only go down, but each is a plain file the same change can edit, so the gate that reads it cannot hold it. This check compares every guarded file with its copy on the base branch and names the file, the measure and both values when anything rose. A value counts as a rise only when it is above both the base and the branch's merge base, so a branch that is only behind is not blamed. Lowering always passes.
+
+The guarded files are listed in `metaphor.baseline.yaml` at the repository root: `guarded:` entries of `path`, `format`, `fix` (what to do when it rises) and `see` (the page that explains it); `base:` (default `origin/main`); `see:` for the check's own failures; and `gate_files:`, whole-path patterns of the files that make up the gate, which the check names whenever a branch changes one. The formats:
+
+| Format | Written as | A rise |
+| --- | --- | --- |
+| `rows` | `<folder>\t<kind>\t<count>` rows and `<total>=<count>` lines | a higher count (a new row counts from 0); totals that are sums of rows are not compared |
+| `lists` | flat YAML: `key: <int>`, `key: []`, or `key:` with `- entry` lines | a higher number or a new entry |
+| `deny` | cargo-deny's `deny.toml` | a new entry in an exception list, a looser policy level, a lower `licenses.confidence-threshold` |
+| `cargo-lints` | `Cargo.toml` | a `[lints]` entry made looser (`forbid` > `deny` > `warn` > `allow`), or a `forbid` / `deny` removed |
+
+Deleting a guarded file the base holds is a rise. The only escape is a trailer on a commit of the branch, one per raised file: `Baseline-Raise: <file>: <why, 15 characters at least>`. The file then passes, and the raise is printed in a `!!!` banner on every run. Exit codes: 0 nothing rose, 1 a rise, 2 the check could not run (no base branch, an unreadable file, a git failure, a bad config).
+
+| Flag | Effect |
+| --- | --- |
+| `--root <DIR>` | The repository (default: the git checkout around the current folder). |
+| `--config <FILE>` | The list of guarded files (default: `<root>/metaphor.baseline.yaml`). |
+| `--rev <COMMIT>` | Check a commit instead of the working tree; a pre-push hook passes each pushed commit. |
+| `--candidate <PATH=FILE>` | Check a proposed file in place of a guarded one, and only those given (repeatable). An update step writes its new baseline to a scratch file first and lets this check refuse a rise. |
+| `--write` | With `--candidate`, when nothing rose: write each candidate over its guarded file, keeping that file's leading `#` header. |
+
+```
+metaphor rust baseline --rev "$local_sha"
+metaphor-schema schema spec-guard --update --baseline "$tmp" && \
+  metaphor rust baseline --candidate scripts/spec-guard.baseline="$tmp" --write
+```
+
 ### `metaphor docker` and `metaphor deploy`
 
 Both are passthroughs to the `metaphor-dev` plugin and read `metaphor.deploy.yaml` at the workspace root. They are documented in the [Plugin passthrough](#plugin-passthrough-commands) section below.

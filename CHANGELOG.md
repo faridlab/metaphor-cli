@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-16
+
+### Added
+
+- `metaphor rust baseline`: fails when a ratchet file (rows of counts, flat YAML lists, `deny.toml`, `Cargo.toml` lints) rises against the base branch and its merge base. The files, their fixes and the gate's own files are listed in `metaphor.baseline.yaml`; a `Baseline-Raise: <file>: <why>` trailer is the only escape. `--candidate <path>=<file>` checks a proposed baseline and `--write` puts it in place when nothing rose.
+
 ## [0.13.0] - 2026-12-16
 
 ### Added
