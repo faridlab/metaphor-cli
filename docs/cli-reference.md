@@ -511,6 +511,26 @@ metaphor done '#390' --plan
 metaphor rust inline-tests src/domain/order.rs src/application/services/pay_service.rs
 ```
 
+### `metaphor rust boundary`
+
+Holds a metaphor service's hand-written code to two count baselines that may only go down. The NS06 boundary (`scripts/boundary-guard.baseline`): code under `src/domain` and `src/application` may not reach the database (`sqlx`), HTTP (`axum`, `reqwest`), the process environment (`std::env`) or the wall clock (`Utc::now()` and kin), and `src/domain` may not use `anyhow`. The rule ratchets (`scripts/boundary-guard.rules.baseline`): `anyhow` in `src/application`; `src/presentation` naming `crate::infrastructure` or calling `<Name>Repository::new(`; a hand-built `json!({"error": ..})` body or a private `fn error_response..` outside `src/shared/error_response.rs`; an environment read outside `src/bootstrap`, `src/configuration` and `src/main.rs`, and in every folder a read that falls back with `.unwrap_or(..)` and kin (a fallback that panics is a fail-fast); a failure dropped with `.await.ok()`, `.await.unwrap_or_default()` or `.ok()?` unless `// failure-ignored: <why, 15 characters at least>` sits on the statement or the line above; and a file over 500 lines, one row per file whose count is its length.
+
+Comments and string literals are blanked first, so prose that names a crate does not count. Test-only files (`*_tests.rs`, `tests.rs`, `*test_support.rs`) are skipped; generated files are counted but not ratcheted, and their totals are printed. `--files` is the gate's list, `path<TAB>hand|generated<TAB>folder` per file. Exit codes: 0 nothing rose, 1 a count rose, 2 the check could not run (a missing baseline, an unreadable file or list).
+
+| Flag | Effect |
+| --- | --- |
+| `--files <TSV>` | The files to scan, with their kind and folder (required). |
+| `--root <DIR>` | The service root the listed paths and baselines are relative to (default: here). |
+| `--baseline <FILE>` / `--rules-baseline <FILE>` | The two baselines (defaults: `scripts/boundary-guard.baseline`, `scripts/boundary-guard.rules.baseline`). |
+| `--report` | Print every finding and the totals instead of checking. |
+| `--write <FILE> --write-rules <FILE>` | Write the current counts: the NS06 rows to the first file, the rule rows to the second. |
+| `--see <URL>` | The page each `see:` line points at (env `METAPHOR_RUST_SEE`). |
+
+```
+metaphor rust boundary --files "$work/files.tsv"
+metaphor rust boundary --files "$work/files.tsv" --write "$work/boundary.new" --write-rules "$work/rules.new"
+```
+
 ### `metaphor rust baseline`
 
 Fails when a ratchet file rises against the base branch. A ratchet records how much known debt a repository allows (a clippy count per folder, a list of uncovered error codes, the exceptions in `deny.toml`, the lint levels in `Cargo.toml`); each may only go down, but each is a plain file the same change can edit, so the gate that reads it cannot hold it. This check compares every guarded file with its copy on the base branch and names the file, the measure and both values when anything rose. A value counts as a rise only when it is above both the base and the branch's merge base, so a branch that is only behind is not blamed. Lowering always passes.

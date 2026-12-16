@@ -33,6 +33,9 @@ chrono = { workspace = true }
 # commit-guard: its patterns need look-around and back-references
 fancy-regex = "0.14"
 
+# The boundary check: linear-time matching on large files (already in the tree through fancy-regex)
+regex = "1"
+
 # Color output
 colored = "2"
 

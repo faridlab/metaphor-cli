@@ -1,7 +1,7 @@
 //! `metaphor rust`: the checks of a metaphor Rust service that no compiler or clippy lint holds.
 //! Each check's logic lives in its own module; this file reads the inputs and prints the report.
 
-use crate::{baseline_guard, inline_tests};
+use crate::{baseline_guard, boundary_check, inline_tests};
 use clap::Subcommand;
 use std::path::{Path, PathBuf};
 
@@ -15,6 +15,33 @@ pub enum RustCommand {
     InlineTests {
         /// The hand-written .rs files to check (the gate builds the list; generated files are left out)
         files: Vec<PathBuf>,
+        /// The page each `see:` line points at
+        #[arg(long, env = "METAPHOR_RUST_SEE")]
+        see: Option<String>,
+    },
+    /// Hold the NS06 boundary and the rule ratchets of a metaphor service's hand-written code
+    Boundary {
+        /// `path<TAB>hand|generated<TAB>folder` per .rs file (the gate builds it from metaphor.codegen.yaml)
+        #[arg(long)]
+        files: PathBuf,
+        /// The service's root, which the listed paths and baselines are relative to (default: here)
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        /// The NS06 baseline
+        #[arg(long, default_value = "scripts/boundary-guard.baseline")]
+        baseline: PathBuf,
+        /// The rule-ratchet baseline
+        #[arg(long, default_value = "scripts/boundary-guard.rules.baseline")]
+        rules_baseline: PathBuf,
+        /// Print every finding and the counts instead of checking
+        #[arg(long, conflicts_with = "write")]
+        report: bool,
+        /// Write the current NS06 counts to this file (with --write-rules)
+        #[arg(long, requires = "write_rules")]
+        write: Option<PathBuf>,
+        /// Write the current rule counts to this file (with --write)
+        #[arg(long, requires = "write")]
+        write_rules: Option<PathBuf>,
         /// The page each `see:` line points at
         #[arg(long, env = "METAPHOR_RUST_SEE")]
         see: Option<String>,
@@ -171,12 +198,41 @@ fn baseline(
     baseline_guard::run(&run, &loaded, &gate_files)
 }
 
+const BOUNDARY_SEE: &str =
+    "https://github.com/faridlab/metaphor-cli/blob/main/docs/cli-reference.md#metaphor-rust-boundary";
+
 /// Run one `metaphor rust` check; the exit status is 0 clean, 1 findings, 2 not run.
 #[must_use]
 pub fn run(command: &RustCommand) -> i32 {
     match command {
         RustCommand::InlineTests { files, see } => {
             inline_tests_check(files, see.as_deref().unwrap_or(DEFAULT_SEE))
+        }
+        RustCommand::Boundary {
+            files,
+            root,
+            baseline,
+            rules_baseline,
+            report,
+            write,
+            write_rules,
+            see,
+        } => {
+            let mode = match (write, write_rules) {
+                (Some(core), Some(rules)) => {
+                    boundary_check::Mode::Write(core.clone(), rules.clone())
+                }
+                _ if *report => boundary_check::Mode::Report,
+                _ => boundary_check::Mode::Check,
+            };
+            boundary_check::run(&boundary_check::Run {
+                root: root.clone(),
+                files: files.clone(),
+                baseline: baseline.clone(),
+                rules_baseline: rules_baseline.clone(),
+                mode,
+                see: see.clone().unwrap_or_else(|| BOUNDARY_SEE.to_string()),
+            })
         }
         RustCommand::Baseline {
             root,

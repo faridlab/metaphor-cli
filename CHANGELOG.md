@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-16
+
+### Added
+
+- `metaphor rust boundary --files <tsv>`: holds a metaphor service's hand-written code to the NS06 boundary baseline (no sqlx, axum, reqwest, `std::env` or wall clock in `src/domain` / `src/application`, no anyhow in `src/domain`) and the rule-ratchet baseline (anyhow in `src/application`, presentation building adapters, hand-built error bodies, environment reads and silent defaults, dropped failures without a stated reason, files over 500 lines). `--report` lists every finding; `--write` / `--write-rules` rewrite both baselines.
+
 ## [0.14.0] - 2026-12-16
 
 ### Added
