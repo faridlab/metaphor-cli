@@ -377,7 +377,7 @@ fn missing_project_hint(p: &metaphor_workspace::Project) -> &'static str {
     }
 }
 
-fn which(bin: &str) -> bool {
+pub(crate) fn which(bin: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
         return false;
     };

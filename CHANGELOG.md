@@ -5,6 +5,16 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-16
+
+### Added
+
+- `metaphor shell check | update | guard`: shell hygiene for a repository's scripts.
+  - shellcheck against a per-file ratchet baseline. `update` lowers it; `guard` makes sure no count rose against `origin/main`.
+  - Strict mode, with a `# strict-mode-ok: <reason>` escape.
+  - No bare `localhost` in a database URL or health check, with a `localhost-ok: <reason>` escape.
+  - Every `shellcheck disable` carries a reason.
+
 ## [0.10.0] - 2026-12-16
 
 ### Added

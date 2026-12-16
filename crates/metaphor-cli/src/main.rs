@@ -32,6 +32,8 @@ mod cmd_env_contract;
 mod env_contract;
 mod cmd_hooks;
 mod cmd_info;
+mod cmd_shell;
+mod shell_hygiene;
 mod cmd_plugin_add;
 mod cmd_plugins;
 mod cmd_pull;
@@ -111,6 +113,10 @@ pub enum Command {
     /// Git hooks: check that the workspace and each working clone run theirs
     #[command(subcommand)]
     Hooks(cmd_hooks::HooksCommand),
+
+    /// Shell scripts: shellcheck with a ratchet baseline, strict mode, loopback addresses
+    #[command(subcommand)]
+    Shell(cmd_shell::ShellCommand),
 
     /// Refuse planning shorthand and AI attribution in commit messages and added comments
     /// (the commit-msg and pre-push hooks run it)
@@ -602,7 +608,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Env(EnvCommand::Contract { .. })) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Env(EnvCommand::Contract { .. })) {
         print_banner();
     }
     dispatch(&cli)
@@ -653,6 +659,13 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
             let cwd = std::env::current_dir()?;
             let (manifest, root) = metaphor_workspace::find_and_load(&cwd)?;
             cmd_doctor::cmd_doctor(&manifest, &root, *json)
+        }
+        Command::Shell(command) => {
+            let status = cmd_shell::run(command);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
         }
         Command::Hooks(command) => {
             let status = cmd_hooks::run(command)?;
