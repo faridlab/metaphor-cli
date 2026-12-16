@@ -33,6 +33,12 @@ mod env_contract;
 mod cmd_hooks;
 mod cmd_info;
 mod cmd_shell;
+mod cmd_checkpoint;
+mod cmd_done;
+mod done_check;
+mod linked_users;
+mod checkpoint;
+mod dit_tracker;
 mod shell_hygiene;
 mod cmd_plugin_add;
 mod cmd_plugins;
@@ -117,6 +123,13 @@ pub enum Command {
     /// Shell scripts: shellcheck with a ratchet baseline, strict mode, loopback addresses
     #[command(subcommand)]
     Shell(cmd_shell::ShellCommand),
+
+    /// Keep where one long task stands in a checkpoint page of the DIT workspace
+    Checkpoint(cmd_checkpoint::CheckpointArgs),
+
+    /// Prove one tracker issue is finished: committed, checks pass, users of a changed library,
+    /// risk register, screenshots, checkpoint and issue status
+    Done(cmd_done::DoneArgs),
 
     /// Refuse planning shorthand and AI attribution in commit messages and added comments
     /// (the commit-msg and pre-push hooks run it)
@@ -608,7 +621,7 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Env(EnvCommand::Contract { .. })) {
+    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
         print_banner();
     }
     dispatch(&cli)
@@ -659,6 +672,20 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
             let cwd = std::env::current_dir()?;
             let (manifest, root) = metaphor_workspace::find_and_load(&cwd)?;
             cmd_doctor::cmd_doctor(&manifest, &root, *json)
+        }
+        Command::Done(args) => {
+            let status = cmd_done::run(args);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
+        }
+        Command::Checkpoint(args) => {
+            let status = cmd_checkpoint::run(args);
+            if status != 0 {
+                std::process::exit(status);
+            }
+            Ok(())
         }
         Command::Shell(command) => {
             let status = cmd_shell::run(command);

@@ -441,6 +441,64 @@ metaphor shell check --changed
 metaphor shell guard --baseline scripts/shell-guard.baseline
 ```
 
+### `metaphor checkpoint`
+
+Keeps where one long task stands in a page of the workspace's DIT tracker, so an agent whose context fills, or that hands the work to another, loses nothing. The page is the tracker's `checkpoint` document kind, at `docs/checkpoints/<n>-<title>.md`, with the sections Goal, Next step, Done, Decisions, Open questions, Where the work is and Notes for the next agent. Each write is one commit of that page alone in the tracker repository, so whatever else is staged there stays as it was. Exit codes: 0 done, 1 refused or failed (and `show` when the issue has no page).
+
+| Command | Effect |
+| --- | --- |
+| `start '#N' [--goal "…"]` | Makes the page once (the name comes from the issue's title, through `dit docs new checkpoint`) and sets the goal. |
+| `step '#N' "…" --next "…" [--proof "…"]` | Records a finished step with the time and its proof, and sets the next step. |
+| `next '#N' "…"` | Changes the next step only. |
+| `decide '#N' "…" --why "…"` | Records a decision and why. |
+| `ask '#N' "…"`, `answer '#N' <n> "…"` | Records an open question; answers question n. |
+| `where '#N' <repo> <path> <branch>` | Records where the work is, one line per repository. |
+| `note '#N' "…"` | Leaves a note for the next agent. |
+| `show '#N' [--full]` | Prints what the next agent reads first (goal, next step, open questions, recent steps), or the whole page. |
+
+| Flag | Effect |
+| --- | --- |
+| `--dit <DIR>` | The DIT workspace checkout (default: the project in `metaphor.yaml` whose folder holds `.dit/config.yaml`; in a git worktree of the workspace, the main checkout's copy). |
+| `--dit-workspace <NAME>` | The name `dit -W` knows the workspace by (default: that project's name, or the folder's). |
+
+```
+metaphor checkpoint start '#408' --goal "Every workspace script runs in Rust"
+metaphor checkpoint step '#408' "Ported checkpoint" --proof "30 parity cases identical" --next "Port done"
+metaphor checkpoint show '#408'
+```
+
+### `metaphor done`
+
+Proves that one tracker issue is finished before an agent says so. An agent's own report is a claim; this checks it against the branches and prints a page of what passes, what is missing and what is not needed. Paste the page into the issue's evidence comment. Exit codes: 0 nothing missing, 1 something missing, 2 the check could not run (no workspace, no map file).
+
+The checks, for each checkout given with `--repo` (default: the current folder):
+
+1. **Committed**: the checkout has no uncommitted or untracked file.
+2. **Per-change checks**: each command the map lists for the repository exits 0, run now in its checkout. `{changed_sources}` becomes the changed source files (the command is skipped when there are none) and `{task}` a name for this run (`done<N>`); a repository's `env` is set for its commands and its `after` commands run last (a build-slot release, say).
+3. **Users in linking apps**: for a changed TypeScript library file, each app of the workspace whose `package.json` links the library (`link:../<library>`) and imports that file, by its path or by a name it exports through a barrel, runs `linked_user_checks` on the importing files from a checkout of that app **beside** the library's, so the link resolves to the branch.
+4. **Risk register**: a changed path that names money, auth, permissions, order or payment state or privacy (`risk_paths`), in a repository listed in `risk_repos`, needs a table row naming the issue in the register, or `--not-risky "<why>"`.
+5. **Screenshots**: a repository in `screen_apps` that changed a component, style or message file needs PNGs in `--shots` newer than its last commit, at phone width (≤ `phone_max_width`) and desktop width (≥ `desktop_min_width`).
+6. **Checkpoint**: the issue's checkpoint page (see `metaphor checkpoint`) has no open question.
+7. **Issue status**: `dit issue show` says `review` or `done`.
+
+| Flag | Effect |
+| --- | --- |
+| `--repo <DIR>` | A checkout of a changed repository; repeat for each. |
+| `--base <REF>` | What the branches are compared to (default `origin/main`). |
+| `--shots <DIR>` | The folder of after-screenshots. |
+| `--not-risky <WHY>` | Why a risk-path change needs no risk-register line. |
+| `--register <FILE>` | The risk register (default: `docs/risk-register.md` in the workspace). |
+| `--map <FILE>` | The map of checks (default: `metaphor.done.json` beside `metaphor.yaml`). |
+| `--dit <DIR>`, `--dit-workspace <NAME>` | The tracker, as for `metaphor checkpoint`. |
+| `--plan` | List the checks, run nothing. |
+
+The map is JSON: `repos` (per repository name: `run`, `env`, `after`), `linked_user_checks` (with `{users}` for the importing files), `risk_paths`, `risk_repos`, `screen_apps`, `screen_suffixes`, `screen_path_words`, `phone_max_width` and `desktop_min_width`.
+
+```
+metaphor done '#382' --repo ../wt382/reelay-ui --repo ../wt382/reelay-seller --shots ../shots382
+metaphor done '#390' --plan
+```
+
 ### `metaphor docker` and `metaphor deploy`
 
 Both are passthroughs to the `metaphor-dev` plugin and read `metaphor.deploy.yaml` at the workspace root. They are documented in the [Plugin passthrough](#plugin-passthrough-commands) section below.
