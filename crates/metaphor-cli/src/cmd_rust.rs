@@ -1,7 +1,7 @@
 //! `metaphor rust`: the checks of a metaphor Rust service that no compiler or clippy lint holds.
 //! Each check's logic lives in its own module; this file reads the inputs and prints the report.
 
-use crate::{baseline_guard, boundary_check, inline_tests};
+use crate::{baseline_guard, boundary_check, inline_tests, mutants};
 use clap::Subcommand;
 use std::path::{Path, PathBuf};
 
@@ -46,6 +46,9 @@ pub enum RustCommand {
         #[arg(long, env = "METAPHOR_RUST_SEE")]
         see: Option<String>,
     },
+    /// The parts of a mutation run around cargo-mutants: which files to mutate, and the report
+    #[command(subcommand)]
+    Mutants(MutantsCommand),
     /// Fail when a ratchet file rises against the base branch (the files are listed in metaphor.baseline.yaml)
     Baseline {
         /// The repository's root (default: the git checkout around the current folder)
@@ -64,6 +67,72 @@ pub enum RustCommand {
         #[arg(long, requires = "candidate")]
         write: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum MutantsCommand {
+    /// Print the hand-written, non-test .rs files of the folders, one per line (for `cargo mutants --file`)
+    Files {
+        /// The service's root (default: here)
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        /// The folders to list, comma-separated
+        #[arg(long, default_value = "src/domain")]
+        folders: String,
+    },
+    /// Print a Markdown report of a cargo-mutants run: totals, and every surviving mutant by file
+    Report {
+        /// The run's `mutants.out` folder (it holds outcomes.json)
+        folder: PathBuf,
+        /// The report's heading
+        #[arg(long, default_value = "Mutation run")]
+        title: String,
+        /// How long the run took, printed under the totals
+        #[arg(long, default_value = "")]
+        elapsed: String,
+        /// How many files the survivor ranking shows
+        #[arg(long, default_value_t = 10)]
+        top: usize,
+    },
+}
+
+fn mutants_files(root: &Path, folders: &str) -> i32 {
+    let folders: Vec<String> = folders
+        .split(',')
+        .filter(|f| !f.is_empty())
+        .map(|f| f.trim_matches('/').to_string())
+        .collect();
+    match mutants::files(root, &folders) {
+        Ok(found) => {
+            println!("{}", found.join("\n"));
+            0
+        }
+        Err(message) => {
+            eprintln!("metaphor rust mutants files: {message}");
+            2
+        }
+    }
+}
+
+fn mutants_report(folder: &Path, options: &mutants::ReportOptions) -> i32 {
+    let path = folder.join("outcomes.json");
+    let parsed = std::fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read {}: {}", path.display(), reason(&e)))
+        .and_then(|text| {
+            serde_json::from_str(&text).map_err(|e| format!("{} is not JSON: {e}", path.display()))
+        })
+        .and_then(|value| mutants::report(&value, options));
+    match parsed {
+        Ok(markdown) => {
+            // A blank line ends the report, as the weekly run's report file always had.
+            println!("{markdown}");
+            0
+        }
+        Err(message) => {
+            eprintln!("metaphor rust mutants report: {message}");
+            2
+        }
+    }
 }
 
 const INLINE_FIX: &str =
@@ -234,6 +303,22 @@ pub fn run(command: &RustCommand) -> i32 {
                 see: see.clone().unwrap_or_else(|| BOUNDARY_SEE.to_string()),
             })
         }
+        RustCommand::Mutants(MutantsCommand::Files { root, folders }) => {
+            mutants_files(root, folders)
+        }
+        RustCommand::Mutants(MutantsCommand::Report {
+            folder,
+            title,
+            elapsed,
+            top,
+        }) => mutants_report(
+            folder,
+            &mutants::ReportOptions {
+                title,
+                elapsed,
+                top: *top,
+            },
+        ),
         RustCommand::Baseline {
             root,
             config,

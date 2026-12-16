@@ -37,6 +37,7 @@ mod baseline_guard;
 mod baseline_measure;
 mod boundary;
 mod boundary_check;
+mod mutants;
 mod cmd_rust;
 mod inline_tests;
 mod cmd_checkpoint;
