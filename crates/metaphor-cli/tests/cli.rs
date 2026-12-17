@@ -1326,6 +1326,29 @@ fn doctor_warns_on_missing_dockerignore() {
 }
 
 #[test]
+fn doctor_lists_the_missing_ai_consistency_pieces_as_warnings() {
+    let tmp = workspace_with("version: 1\nprojects: []\n");
+    metaphor()
+        .current_dir(tmp.path())
+        .arg("doctor")
+        .assert()
+        .success() // WARN, not FAIL
+        .stdout(predicate::str::contains("AI consistency:"))
+        .stdout(predicate::str::contains("docs/risk-register.md is missing"))
+        .stdout(predicate::str::contains("faridlab/metaphor-workspace"));
+    let json = metaphor()
+        .current_dir(tmp.path())
+        .args(["doctor", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let text = String::from_utf8(json).unwrap();
+    assert!(text.contains("\"category\": \"AI consistency\""));
+}
+
+#[test]
 fn doctor_fails_on_a_denied_compose_image() {
     let tmp = workspace_with(
         "version: 1\nprojects:\n  - name: api\n    type: backend-service\n    path: ./api\n",

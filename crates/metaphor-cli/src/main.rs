@@ -16,6 +16,7 @@ use colored::*;
 use std::path::{Path, PathBuf};
 
 mod affected;
+mod ai_consistency;
 mod cache;
 #[cfg(test)]
 mod cli_reference_tests;
