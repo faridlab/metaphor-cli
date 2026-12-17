@@ -4,6 +4,7 @@
 //! discovery, env schema parse, etc.) and reports per-check `[OK]`/`[WARN]`/
 //! `[FAIL]` lines with actionable hints. Exits non-zero iff any check fails.
 
+use crate::ai_consistency;
 use crate::cmd_plugins::{self, KNOWN_PLUGINS};
 use crate::compose_images;
 use anyhow::Result;
@@ -204,7 +205,43 @@ pub fn run_checks(manifest: &Manifest, workspace_root: &Path) -> Vec<Check> {
     }
 
     hook_checks(&mut checks, manifest, workspace_root);
+    ai_consistency_checks(&mut checks, workspace_root);
     checks
+}
+
+/// The AI-consistency setup at the workspace root: one line per piece, a warning for each piece
+/// that is missing, and a closing line naming the template to copy the missing pieces from. Only
+/// warnings: a workspace made before the setup existed is still a working workspace.
+fn ai_consistency_checks(checks: &mut Vec<Check>, workspace_root: &Path) {
+    const CATEGORY: &str = "AI consistency";
+    let pieces = ai_consistency::evaluate(&ai_consistency::observe(workspace_root));
+    let total = pieces.len();
+    let mut missing = 0;
+    for piece in pieces {
+        match piece.gap {
+            None => checks.push(Check::ok(CATEGORY, piece.name)),
+            Some(gap) => {
+                missing += 1;
+                checks.push(Check::warn(
+                    CATEGORY,
+                    piece.name,
+                    gap.detail,
+                    Some(&gap.hint),
+                ));
+            }
+        }
+    }
+    if missing > 0 {
+        checks.push(Check::warn(
+            CATEGORY,
+            format!("{missing} of {total} pieces missing"),
+            "an AI agent here does not get the rules, guards and gates the other workspaces give it",
+            Some(&format!(
+                "copy the missing pieces from the template repo {}",
+                ai_consistency::TEMPLATE_REPO
+            )),
+        ));
+    }
 }
 
 /// One `[FAIL]` per denied image, or one `[OK]` per clean compose file.
@@ -538,6 +575,23 @@ mod tests {
             .as_deref()
             .unwrap_or_default()
             .contains("cli-tool"));
+    }
+
+    #[test]
+    fn a_workspace_without_the_setup_gets_warnings_and_the_template_hint_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut checks = Vec::new();
+        ai_consistency_checks(&mut checks, dir.path());
+        assert_eq!(checks.len(), 9);
+        assert!(checks.iter().all(|c| c.category == "AI consistency"));
+        assert!(checks.iter().all(|c| c.status == Status::Warn));
+        let last = checks.last().unwrap();
+        assert_eq!(last.name, "8 of 8 pieces missing");
+        assert!(last
+            .hint
+            .as_deref()
+            .unwrap_or_default()
+            .contains("faridlab/metaphor-workspace"));
     }
 
     #[test]

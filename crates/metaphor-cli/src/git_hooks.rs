@@ -64,7 +64,7 @@ pub struct RepoReport {
 
 /// The `core.hooksPath` git reads in a repository, or `None` when it is not set. Git's own
 /// variables are cleared: under a hook they name the repository being pushed, not this one.
-fn configured_hooks_path(repo: &Path) -> Option<String> {
+pub(crate) fn configured_hooks_path(repo: &Path) -> Option<String> {
     let mut command = Command::new("git");
     command
         .arg("-C")
@@ -93,7 +93,7 @@ fn expand_home(path: &str) -> PathBuf {
     }
 }
 
-fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -106,24 +106,27 @@ fn is_executable(path: &Path) -> bool {
     }
 }
 
+/// Why `core.hooksPath` does not point at the repository's own `.githooks` folder, or `None`
+/// when it does.
+#[must_use]
+pub fn hooks_path_problem(repo: &Path, configured: Option<&str>) -> Option<String> {
+    let Some(value) = configured else {
+        return Some("core.hooksPath is not set".to_string());
+    };
+    let mut target = expand_home(value);
+    if target.is_relative() {
+        target = repo.join(target);
+    }
+    (resolved(&target) != resolved(&repo.join(".githooks")))
+        .then(|| format!("core.hooksPath is '{value}', not .githooks"))
+}
+
 /// The problems that keep one repository's hooks from running, given its configured
 /// `core.hooksPath`; empty when they run.
 #[must_use]
 pub fn problems_of(repo: &Path, configured: Option<&str>) -> Vec<String> {
-    let mut problems = Vec::new();
+    let mut problems: Vec<String> = hooks_path_problem(repo, configured).into_iter().collect();
     let folder = repo.join(".githooks");
-    match configured {
-        None => problems.push("core.hooksPath is not set".to_string()),
-        Some(value) => {
-            let mut target = expand_home(value);
-            if target.is_relative() {
-                target = repo.join(target);
-            }
-            if resolved(&target) != resolved(&folder) {
-                problems.push(format!("core.hooksPath is '{value}', not .githooks"));
-            }
-        }
-    }
     let Ok(entries) = std::fs::read_dir(&folder) else {
         problems.push("no .githooks folder".to_string());
         return problems;
