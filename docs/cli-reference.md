@@ -204,6 +204,10 @@ Checks, by category:
 **git hooks** (the workspace and each working clone)
 - WARN for a repository whose hooks do not run, with the fix; an exempt project is listed with its reason. See `metaphor hooks check`.
 
+**AI consistency** (the workspace root; warnings only)
+- One line per piece of the setup that makes an AI agent behave the same in every workspace, with a fix hint for each missing one: `CLAUDE.md` holds an `## AI consistency` section; `docs/agent/rules.md` exists; `scripts/claude-hooks/guard.sh` exists and is executable; `.claude/settings.json` is valid JSON and a hook command runs `guard.sh`; `.githooks/commit-msg` and `.githooks/pre-push` exist and are executable; `core.hooksPath` is `.githooks` (the same test as **git hooks**); `docs/risk-register.md` exists; `docs/chaos/README.md` exists.
+- When any piece is missing, a last line counts them and names the template repo to copy them from, `faridlab/metaphor-workspace`.
+
 **plugins**
 - For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR`, `$PATH` or `~/.metaphor/bin`, WARN otherwise.
 

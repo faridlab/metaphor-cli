@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `metaphor doctor` has an **AI consistency** group. It lists which pieces of the AI-consistency setup the workspace root lacks (the `## AI consistency` section of `CLAUDE.md`, `docs/agent/rules.md`, the `guard.sh` script and its hook in `.claude/settings.json`, the `commit-msg` and `pre-push` git hooks and `core.hooksPath`, `docs/risk-register.md`, `docs/chaos/README.md`), each as a warning with its fix, and names `faridlab/metaphor-workspace` as the template to copy them from, so workspaces made before the setup existed can be caught up.
+
 ## [0.17.1] - 2026-12-17
 
 ### Fixed
