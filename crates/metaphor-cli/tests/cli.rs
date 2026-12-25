@@ -514,6 +514,20 @@ fn dispatch_finds_plugin_in_default_install_dir() {
 
 #[cfg(unix)]
 #[test]
+fn mobydock_gets_the_arguments_as_typed_from_the_current_folder() {
+    let tmp = workspace_with(MANIFEST);
+    let bin_dir = TempDir::new().unwrap();
+    write_fake_plugin(bin_dir.path(), "mobydock", echoing_plugin());
+    metaphor()
+        .current_dir(tmp.path())
+        .env("METAPHOR_PLUGIN_BIN_DIR", bin_dir.path())
+        .args(["mobydock", "status", "--env", "dev", "--json"])
+        .assert()
+        .success()
+        .stdout(predicate::str::ends_with("args=status --env dev --json\n"));
+}
+
+#[test]
 fn plugin_list_matches_plugins_alias() {
     let tmp = TempDir::new().unwrap();
     let bin_dir = TempDir::new().unwrap();

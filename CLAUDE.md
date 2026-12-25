@@ -1,6 +1,6 @@
 # metaphor-cli
 
-> Type: **`cli-tool`**: the `metaphor` binary. It runs workspace commands itself and dispatches the rest to plugin binaries (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`) as subprocesses.
+> Type: **`cli-tool`**: the `metaphor` binary. It runs workspace commands itself and dispatches the rest to plugin binaries (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`, `mobydock`) as subprocesses.
 
 ## Where things are
 

@@ -209,7 +209,7 @@ Checks, by category:
 - When any piece is missing, a last line counts them and names the template repo to copy them from, `faridlab/metaphor-workspace`.
 
 **plugins**
-- For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR`, `$PATH` or `~/.metaphor/bin`, WARN otherwise.
+- For each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`, `mobydock`): OK if discovered via `$METAPHOR_PLUGIN_BIN_DIR`, `$PATH` or `~/.metaphor/bin`, WARN otherwise.
 
 **Exit code.** `0` when every check is OK or WARN, `1` when any check is FAIL. Ship `doctor` as a pre-flight in CI to catch drift before a build.
 
@@ -298,7 +298,7 @@ Subcommands:
 | `metaphor plugin add <name>[@<version>]` | Download a known plugin from its GitHub release and install it. Default version is `latest`. |
 | `metaphor plugin list [--json]` | Same as `metaphor plugins` below. |
 
-**`metaphor plugin add`** — installs the matching release asset into `$METAPHOR_PLUGIN_BIN_DIR` if set, otherwise `~/.metaphor/bin` (created if missing). Requires `curl` and `tar` on `$PATH`. Only the known plugin names (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`) are accepted; arbitrary plugins wait on the in-process registry.
+**`metaphor plugin add`** — installs the matching release asset into `$METAPHOR_PLUGIN_BIN_DIR` if set, otherwise `~/.metaphor/bin` (created if missing). Requires `curl` and `tar` on `$PATH`. Only the known plugin names (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`, `mobydock`) are accepted; arbitrary plugins wait on the in-process registry.
 
 Example:
 
@@ -323,7 +323,7 @@ List the plugin binaries this `metaphor` install can see. Equivalent to `metapho
 | --- | --- |
 | `--json` | Emit the list under the stable `{ "version": 1, "data": { "plugins": [...] } }` envelope. |
 
-Text output shows each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`) with `✓`/`✗` installed status, the subcommands it backs, the resolved path (if installed), and the output of `<plugin> --version`.
+Text output shows each known plugin (`metaphor-schema`, `metaphor-codegen`, `metaphor-dev`, `metaphor-agent`, `mobydock`) with `✓`/`✗` installed status, the subcommands it backs, the resolved path (if installed), and the output of `<plugin> --version`.
 
 Discovery uses the same rules as command dispatch: `$METAPHOR_PLUGIN_BIN_DIR` first, then `$PATH`, then `~/.metaphor/bin`. See [plugins.md](plugins.md).
 
@@ -916,6 +916,7 @@ Each subcommand forwards its arguments verbatim to a plugin binary. Pass `--help
 | `metaphor docker <args…>` | `metaphor-dev` | `metaphor-dev docker <args…>` |
 | `metaphor deploy <args…>` | `metaphor-dev` | `metaphor-dev deploy <args…>` |
 | `metaphor agent <args…>` | `metaphor-agent` | `metaphor-agent agent <args…>` |
+| `metaphor mobydock <args…>` | `mobydock` | `mobydock <args…>` (raw passthrough — no subcommand prefix) |
 
 All passthrough commands accept `--` and hyphen-prefixed arguments without `metaphor` itself trying to interpret them (`trailing_var_arg = true`, `allow_hyphen_values = true`).
 
@@ -986,6 +987,10 @@ Remote deployment. Forwards to `metaphor-dev deploy <args…>`. Subcommands: `pu
 ### `metaphor agent <args…>`
 
 Install Claude Code skills and subagents into a project's `.claude/` directory. Forwards to `metaphor-agent agent <args…>`. Run `metaphor agent --help` for the plugin's own command list.
+
+### `metaphor mobydock <args…>`
+
+Check, show, update and roll back a Docker Compose stack, on this machine or on the server where it runs. **Raw passthrough** to [`mobydock`](https://github.com/faridlab/mobydock), which finds `mobydock.yaml` in the current folder, its `deployment/` folder, or the same in a folder above. Subcommands: `check`, `status`, `history`, `update`, `rollback`. It takes no `--all` / `--projects` / `--affected`: a stack belongs to the workspace, and a cached answer would show an old status. Scripts that need Mobydock's own exit codes (1: something to fix, 2: could not run) call `mobydock` directly.
 
 ---
 

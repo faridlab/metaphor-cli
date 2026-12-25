@@ -5,6 +5,12 @@ All notable changes to `metaphor-cli` are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `metaphor mobydock <args…>` forwards to [`mobydock`](https://github.com/faridlab/mobydock), which checks, shows, updates and rolls back a Docker Compose stack. `metaphor plugins`, `metaphor plugin add` and `metaphor doctor` know it too; doctor warns while it is not installed.
+
 ## [0.18.0] - 2026-12-17
 
 ### Added
