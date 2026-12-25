@@ -533,16 +533,16 @@ pub enum Command {
     },
 
     // ====================================================================
-    // mobydock
+    // orcargo
     // ====================================================================
     /// Check, show, update and roll back a Docker Compose stack
     ///
-    /// Passthrough to mobydock, which reads the workspace's mobydock.yaml.
-    /// Run `metaphor mobydock --help` for full details.
+    /// Passthrough to orcargo, which reads the workspace's orcargo.yaml.
+    /// Run `metaphor orcargo --help` for full details.
     // No run-many flags: a stack belongs to the workspace, not to a project, and
     // their result cache could answer with an old status.
     #[command(trailing_var_arg = true, allow_external_subcommands = true)]
-    Mobydock {
+    Orcargo {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
@@ -952,7 +952,7 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
         // metaphor-agent plugin
         Command::Agent { run, args } => dispatch_plugin("metaphor-agent", Some("agent"), args, run),
 
-        Command::Mobydock { args } => plugin_env::passthrough_raw("mobydock", args),
+        Command::Orcargo { args } => plugin_env::passthrough_raw("orcargo", args),
     }
 }
 

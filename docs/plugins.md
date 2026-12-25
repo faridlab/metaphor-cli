@@ -12,7 +12,7 @@ For each plugin's own command set, see that plugin's repository.
 | `metaphor-codegen` | Laravel-style scaffolders, protos, migrations, seeds | `make`, `module`, `apps`, `proto`, `migration`, `seed` |
 | `metaphor-dev` | Developer workflow commands | `dev`, `lint`, `test`, `docs`, `config`, `jobs`, `docker`, `deploy` |
 | `metaphor-agent` | Claude Code skills and subagents installer | `agent` |
-| `mobydock` | Checks, updates and rolls back Docker Compose stacks; also used without `metaphor` | `mobydock` |
+| `orcargo` | Checks, updates and rolls back Docker Compose stacks; also used without `metaphor` | `orcargo` |
 
 The mapping is implemented in the dispatch table inside `crates/metaphor-cli/src/main.rs`. The full table — including the implicit subcommand prefix added for each `metaphor` command — is in [cli-reference.md](cli-reference.md).
 
@@ -20,8 +20,8 @@ The mapping is implemented in the dispatch table inside `crates/metaphor-cli/src
 
 | Helper | Behavior |
 | --- | --- |
-| `passthrough(binary, subcommand, args)` | Runs `<binary> <subcommand> <args…>`. Used for everything except `metaphor schema` and `metaphor mobydock`. |
-| `passthrough_raw(binary, args)` | Runs `<binary> <args…>` — no subcommand prefix. Used for `metaphor schema` and `metaphor mobydock` so the plugin owns its full command surface. |
+| `passthrough(binary, subcommand, args)` | Runs `<binary> <subcommand> <args…>`. Used for everything except `metaphor schema` and `metaphor orcargo`. |
+| `passthrough_raw(binary, args)` | Runs `<binary> <args…>` — no subcommand prefix. Used for `metaphor schema` and `metaphor orcargo` so the plugin owns its full command surface. |
 
 Both:
 
@@ -75,7 +75,7 @@ This setup lets you `cargo build` any plugin and immediately have `metaphor` pic
 | `metaphor-codegen` | `faridlab/metaphor-plugin-codegen` |
 | `metaphor-dev` | `faridlab/metaphor-plugin-dev` |
 | `metaphor-agent` | `faridlab/metaphor-skill-agents` |
-| `mobydock` | `faridlab/mobydock` (releases for Linux only; on a Mac: `cargo install --git https://github.com/faridlab/mobydock`) |
+| `orcargo` | `faridlab/orcargo` (releases for Linux only; on a Mac: `cargo install --git https://github.com/faridlab/orcargo`) |
 
 The binary name inside the tarball is the name `metaphor` dispatches to, which differs from the repo name (repo `metaphor-plugin-dev` → binary `metaphor-dev`; repo `metaphor-skill-agents` → binary `metaphor-agent`). The asset-name convention matches the main CLI's own releases for consistency — `taiki-e/upload-rust-binary-action` in `.github/workflows/release.yml` produces exactly this layout. A template workflow for plugin repos lives at [plugin-release-workflow.md](plugin-release-workflow.md).
 
