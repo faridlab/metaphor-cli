@@ -63,7 +63,7 @@ Bare `metaphor` on a TTY opens the **interactive terminal UI** — a workspace o
 |  | `metaphor make / module / apps / proto / migration / seed …` | Forward to `metaphor-codegen`. |
 |  | `metaphor dev / lint / test / docs / config / jobs / docker / deploy …` | Forward to `metaphor-dev`. |
 |  | `metaphor agent …` | Forward to `metaphor-agent` (install Claude Code skills and subagents into a project's `.claude/`). |
-|  | `metaphor mobydock …` | Forward to `mobydock` (check, show, update and roll back a Docker Compose stack). |
+|  | `metaphor orcargo …` | Forward to `orcargo` (check, show, update and roll back a Docker Compose stack). |
 | **Tooling** | `metaphor plugins [--json]` | Show which plugin binaries this install can find + their versions. |
 |  | `metaphor cache stats` / `cache clear` | Inspect or clear the per-workspace task result cache. |
 |  | `metaphor clean [--older-than=30d] [--apply] [--docker]` | Remove stale build-artifact directories (`target/`, `node_modules/`, `build/`, etc.) per project type, and with `--docker` the dev stack's Docker build-cache volumes (data volumes untouched). Dry-run by default. |

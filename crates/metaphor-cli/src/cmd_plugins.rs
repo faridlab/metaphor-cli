@@ -43,9 +43,9 @@ pub const KNOWN_PLUGINS: &[PluginSpec] = &[
         commands: &["agent"],
     },
     PluginSpec {
-        name: "mobydock",
-        repo: "faridlab/mobydock",
-        commands: &["mobydock"],
+        name: "orcargo",
+        repo: "faridlab/orcargo",
+        commands: &["orcargo"],
     },
 ];
 
