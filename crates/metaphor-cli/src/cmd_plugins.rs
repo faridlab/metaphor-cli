@@ -42,6 +42,11 @@ pub const KNOWN_PLUGINS: &[PluginSpec] = &[
         repo: "faridlab/metaphor-skill-agents",
         commands: &["agent"],
     },
+    PluginSpec {
+        name: "mobydock",
+        repo: "faridlab/mobydock",
+        commands: &["mobydock"],
+    },
 ];
 
 pub struct PluginInfo {
