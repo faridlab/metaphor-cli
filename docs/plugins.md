@@ -75,7 +75,7 @@ This setup lets you `cargo build` any plugin and immediately have `metaphor` pic
 | `metaphor-codegen` | `faridlab/metaphor-plugin-codegen` |
 | `metaphor-dev` | `faridlab/metaphor-plugin-dev` |
 | `metaphor-agent` | `faridlab/metaphor-skill-agents` |
-| `mobydock` | `faridlab/mobydock` (no release yet: `cargo install --git https://github.com/faridlab/mobydock`) |
+| `mobydock` | `faridlab/mobydock` (releases for Linux only; on a Mac: `cargo install --git https://github.com/faridlab/mobydock`) |
 
 The binary name inside the tarball is the name `metaphor` dispatches to, which differs from the repo name (repo `metaphor-plugin-dev` → binary `metaphor-dev`; repo `metaphor-skill-agents` → binary `metaphor-agent`). The asset-name convention matches the main CLI's own releases for consistency — `taiki-e/upload-rust-binary-action` in `.github/workflows/release.yml` produces exactly this layout. A template workflow for plugin repos lives at [plugin-release-workflow.md](plugin-release-workflow.md).
 
