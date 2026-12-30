@@ -917,6 +917,7 @@ Each subcommand forwards its arguments verbatim to a plugin binary. Pass `--help
 | `metaphor deploy <args…>` | `metaphor-dev` | `metaphor-dev deploy <args…>` |
 | `metaphor agent <args…>` | `metaphor-agent` | `metaphor-agent agent <args…>` |
 | `metaphor orcargo <args…>` | `orcargo` | `orcargo <args…>` (raw passthrough — no subcommand prefix) |
+| `metaphor factory <args…>` | `metaphor-factory` | `metaphor-factory <args…>` |
 
 All passthrough commands accept `--` and hyphen-prefixed arguments without `metaphor` itself trying to interpret them (`trailing_var_arg = true`, `allow_hyphen_values = true`).
 
@@ -993,6 +994,10 @@ Install Claude Code skills and subagents into a project's `.claude/` directory. 
 Check, show, update and roll back a Docker Compose stack, on this machine or on the server where it runs. **Raw passthrough** to [`orcargo`](https://github.com/faridlab/orcargo), which finds `orcargo.yaml` in the current folder, its `deployment/` folder, or the same in a folder above. Subcommands: `check`, `status`, `history`, `update`, `rollback`. It takes no `--all` / `--projects` / `--affected`: a stack belongs to the workspace, and a cached answer would show an old status. Scripts that need Orcargo's own exit codes (1: something to fix, 2: could not run) call `orcargo` directly.
 
 ---
+
+### `metaphor factory <args…>`
+
+Run the installed Metaphor Factory CLI in the current workspace. For example, use `metaphor factory --help` for Factory's command list or `metaphor factory plan --policy policy.json` to inspect a policy. The Factory console owns interactive cancellation on Unix.
 
 ## Plugin discovery
 

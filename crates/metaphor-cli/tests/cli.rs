@@ -36,6 +36,28 @@ fn metaphor() -> Command {
     Command::cargo_bin("metaphor").unwrap()
 }
 
+#[cfg(unix)]
+#[test]
+fn factory_dispatches_arguments_in_the_current_workspace() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = workspace_with(MANIFEST);
+    let bin = tmp.path().join("metaphor-factory");
+    fs::write(
+        &bin,
+        "#!/bin/sh\ntest -f metaphor.yaml || exit 2\nprintf '<%s>\\n' \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o700)).unwrap();
+    metaphor()
+        .env("METAPHOR_PLUGIN_BIN_DIR", tmp.path())
+        .current_dir(tmp.path())
+        .args(["factory", "--config", "two words.json", "console", "--help"])
+        .assert()
+        .success()
+        .stdout("<--config>\n<two words.json>\n<console>\n<--help>\n");
+}
+
 #[test]
 fn init_creates_empty_manifest() {
     let tmp = TempDir::new().unwrap();
