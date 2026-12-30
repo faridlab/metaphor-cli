@@ -45,6 +45,27 @@ pub fn passthrough_raw(binary: &str, args: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Give an interactive tool control of the terminal and its cancellation handling.
+pub fn run_foreground(binary: &str, args: &[std::ffi::OsString]) -> Result<()> {
+    let bin = plugin_binary(binary)?;
+    let mut command = Command::new(bin);
+    command.args(args);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+
+        Err(command.exec()).with_context(|| format!("failed to launch {binary} — is it installed?"))
+    }
+    #[cfg(not(unix))]
+    {
+        let status = command
+            .status()
+            .with_context(|| format!("failed to launch {binary} — is it installed?"))?;
+        anyhow::ensure!(status.success(), "{binary} exited with status: {status}");
+        Ok(())
+    }
+}
+
 /// Captured result of a plugin invocation. Used by run-many to buffer output
 /// per-project so parallel runs stay readable.
 pub struct CapturedRun {

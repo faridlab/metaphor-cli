@@ -546,6 +546,12 @@ pub enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Run a local Metaphor Factory workflow.
+    #[command(disable_help_flag = true, disable_version_flag = true)]
+    Factory {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<std::ffi::OsString>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -647,7 +653,7 @@ fn main() -> Result<()> {
     // Bare invocation on a TTY enters the interactive REPL. Anywhere
     // stdin/stdout is piped (CI, `metaphor | less`, ...) stays
     // script-friendly: clap prints standard help and exits.
-    let raw: Vec<String> = std::env::args().collect();
+    let raw: Vec<_> = std::env::args_os().collect();
     let bare = raw.len() == 1;
     if bare && is_interactive_tty() {
         return run_default_interactive();
@@ -662,7 +668,10 @@ fn main() -> Result<()> {
 
     // Machine-readable output is the whole of stdout: a banner ahead of it is not JSON. A git
     // hook's output is read by the person committing: a banner there is noise.
-    if !raw.iter().any(|a| a == "--json") && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Brief(_) | Command::Rust(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. })) {
+    if !matches!(cli.command, Command::Factory { .. })
+        && !raw.iter().any(|a| a == "--json")
+        && !matches!(cli.command, Command::CommitGuard { .. } | Command::Hooks(_) | Command::Shell(_) | Command::Checkpoint(_) | Command::Brief(_) | Command::Rust(_) | Command::Done(_) | Command::Env(EnvCommand::Contract { .. }))
+    {
         print_banner();
     }
     dispatch(&cli)
@@ -953,6 +962,7 @@ pub fn dispatch(cli: &Cli) -> Result<()> {
         Command::Agent { run, args } => dispatch_plugin("metaphor-agent", Some("agent"), args, run),
 
         Command::Orcargo { args } => plugin_env::passthrough_raw("orcargo", args),
+        Command::Factory { args } => plugin_env::run_foreground("metaphor-factory", args),
     }
 }
 
