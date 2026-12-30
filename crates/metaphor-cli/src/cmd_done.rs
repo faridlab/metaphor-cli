@@ -544,13 +544,27 @@ fn checkpoint_finding(issue: &str, ws: Option<&DitWorkspace>) -> Finding {
     )
 }
 
-fn status_finding(issue: &str, ws: Option<&DitWorkspace>, root: &Path) -> Finding {
+fn status_finding(
+    issue: &str,
+    ws: Option<&DitWorkspace>,
+    root: &Path,
+    explicit_checkout: bool,
+) -> Finding {
     let status = ws.and_then(|ws| {
-        dit_tracker::status_of(&dit_tracker::run_text(
-            "dit",
-            &["-W", &ws.name, "issue", "show", issue],
-            root,
-        ))
+        if explicit_checkout {
+            let actual = dit_tracker::clean_command("dit", &["issue", "show", issue], &ws.dir)
+                .env_remove("DIT_WORKSPACE")
+                .output()
+                .ok()
+                .filter(|output| output.status.success())?;
+            dit_tracker::status_of(&String::from_utf8_lossy(&actual.stdout))
+        } else {
+            dit_tracker::status_of(&dit_tracker::run_text(
+                "dit",
+                &["-W", &ws.name, "issue", "show", issue],
+                root,
+            ))
+        }
     });
     let finished = status
         .as_deref()
@@ -674,7 +688,12 @@ fn check(args: &DoneArgs) -> Result<i32, String> {
     ));
     findings.extend(shot_findings(&repos, args.shots.as_deref(), &map));
     findings.push(checkpoint_finding(&issue, ws.as_ref()));
-    findings.push(status_finding(&issue, ws.as_ref(), &root));
+    findings.push(status_finding(
+        &issue,
+        ws.as_ref(),
+        &root,
+        args.dit.is_some(),
+    ));
 
     print!("{}", render(&issue, &findings));
     Ok(i32::from(
