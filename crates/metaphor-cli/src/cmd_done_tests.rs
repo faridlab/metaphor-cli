@@ -66,3 +66,41 @@ fn no_screen_change_needs_no_shots_and_a_change_without_a_folder_is_missing() {
         .detail
         .starts_with("screens changed in app (1 files); pass --shots"));
 }
+
+#[test]
+#[ignore = "requires the installed DIT CLI"]
+fn explicit_dit_checkout_supplies_issue_status() {
+    use super::status_finding;
+    use crate::dit_tracker::{clean_command, DitWorkspace};
+
+    let folder = tempfile::TempDir::new().expect("temp dir");
+    let checkout = folder.path().join("snapshot");
+    let registry = folder.path().join("registry");
+    std::fs::create_dir(&checkout).expect("create snapshot");
+    std::fs::create_dir(&registry).expect("create private registry");
+
+    for args in [
+        &["init"][..],
+        &["issue", "new", "Synthetic issue"][..],
+        &["issue", "set", "#1", "status=review"][..],
+    ] {
+        let output = clean_command("dit", args, &checkout)
+            .env("XDG_CONFIG_HOME", &registry)
+            .env_remove("DIT_WORKSPACE")
+            .output()
+            .expect("run DIT");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    let tracker = DitWorkspace {
+        name: "unregistered-done-checkout-fixture".to_owned(),
+        dir: checkout,
+    };
+    let finding = status_finding("#1", Some(&tracker), folder.path(), true);
+    assert_eq!(finding.state, State::Pass);
+    assert_eq!(finding.detail, "#1 is review");
+}

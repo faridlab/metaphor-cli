@@ -464,7 +464,7 @@ Size and the places shown go to stderr. Exit codes: 0 built (or the map holds), 
 | `--guesses` | Also list three files `dit code where` ranks for the words, marked as guesses. |
 | `--out <FILE>` | Write the page there instead of printing it. |
 | `--map <FILE>` | The map (default: `metaphor.brief.json` beside `metaphor.yaml`). |
-| `--dit <DIR>`, `--dit-workspace <NAME>` | The tracker, as for `metaphor checkpoint`. |
+| `--dit <DIR>`, `--dit-workspace <NAME>` | DIT tracker checkout and registered name. When supplied, the checkout determines the issue status. |
 | `--check` | Build no page: hold the map to the rules page and the checkouts (each named table row matches one row, the split marker and named sections exist, worked examples, landmarks and workspace folders exist, every app has a `metaphor.done.json` entry and the same screen flag, hook fields sit on one line, the machines tests load are parsed, and no path the rules page names is gone). |
 
 The map is JSON: `apps` (per app, in section order: `kind`, `ui`, `checks`, `start_from`, `tests`), `aliases`, `rules` (`file`, `split_section`, `split_marker`, `rows_of`, `general_sections`, `tracking_section`, `scaffold_section`), `tests` (per kind), `landmarks`, `screen_check`, `upstream` (`root`, `repos` with `phrases` and `landmarks`), `workspace` (`checks`, `context` globs, `areas` per folder with `phrases`) and `notes` (`text`, optional `kinds`). A `start_from` line is text, shown always, or `{"text", "covers"}`, shown only when a named file matches a glob; `{tests}` in a check line lists the tests found, and the line is left out when there are none.
